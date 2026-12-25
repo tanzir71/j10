@@ -17,7 +17,7 @@ export class GBufferPass extends Pass {
   /** Make a pass read from one picture and, if told, write to another instead of the composer's own two. */
   route(pass, from, to) { const draw = pass.render.bind(pass), size = pass.setSize.bind(pass); pass.render = (r, i, o, dt, st) => draw(r, from, to ?? o, dt, st); if (to) { pass.setSize = (w, h) => size(...this.small(w, h)); Object.defineProperty(pass, 'needsSwap', { get: () => false, set() {} }); } return this.feed(pass); }
 }
-/** Add the second picture to a three.js shader. normal: a view-space direction, land: 1 for ground, 0 for sea, below 0 for still water. Everything in the world scene needs this. */
+/** Add the second picture to a three.js shader. normal: a view-space direction, land: 1 for ground, 1.5 for things standing on it, 0 for sea, below 0 for still water. Everything in the world scene needs this. */
 export function facing(s, normal, land = '1.', head = '') {
   s.fragmentShader = s.fragmentShader.replace('void main() {', `layout(location = 1) out highp vec4 gFace;\n${head}\nvoid main() {`).replace(/}\s*$/, `  { vec3 face_ = ${normal}; gFace = vec4(face_ * .5 + .5, ${land}); }\n}`);
 }

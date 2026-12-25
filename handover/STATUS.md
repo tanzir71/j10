@@ -34,6 +34,38 @@ Changed from the plan:
 
 Not checked: any other laptop, any phone, Firefox and Safari.
 
+## Milestone 2: ground worth flying low over. Done 26 December 2026
+
+**You can now** race over a village at 60 m and see palms, tin roofs, ponds and boats, not a blurred photo. Try Dhaka, then drop low over the fields to the west.
+
+- Trees, homesteads, ponds, raised roads, brick kilns, mosques, masts and boats over Bangladesh. Streets and towers in the real towns.
+- Palms on the coasts, forest on the hills, limestone towers with trees on top at Phang Nga.
+- Taxiways, apron, hangars, terminal, control tower, fence and approach lights beside all six runways. The windsock reads the real wind.
+- Trees, sea, rain, windsock and jet all take the same gust.
+- Rivers and lakes are water now, not a photo of water.
+
+Low flights on the same machine as before, 1440 × 900, Medium, nothing else using the graphics chip:
+
+| Low over | First version of this milestone | Now |
+|---|---|---|
+| A village, 77 m | 46 fps | 58 |
+| Dhaka, 214 m | 33 | 59 |
+| Fields near the Padma, 59 m | 45 | 59 |
+| Phang Nga towers, 118 m | 40 | 56 |
+| Cox's Bazar, 118 m | 48 | 58 |
+
+Up to 167 draw calls and 332 MB of ground. With a browser and other programs also using the graphics chip, Dhaka drops to between 42 and 54.
+
+Changed from the plan:
+
+- **The updated game-realism skill was applied.** It replaces some numbers in the handover: distance blur 1 and 2 px (was 5.5 and 11), sharpening .15 (was .30), a gentle S curve, the camera follows at 2.4 per second (was 3.2). New: camera sway with a slider, light through leaves, windows with depth, dirt at the foot of walls, foam only where a gust breaks a wave, splashes on the ground in rain, sunbeams near the sun, smaller copies of the ground pictures so the distance does not shimmer.
+- The repo is now called `j10`. The old address no longer works.
+- Fixed: the gusts you saw on the water were a mirror image of the gusts you felt.
+- Fixed: a fine woven pattern on flat ground, which came from the cloud shadows.
+- Trees and houses cannot be hit. Only the ground counts.
+
+Not checked: any other laptop, any phone, Firefox and Safari.
+
 ## Next
 
-Milestone 2, ground worth flying low over.
+Milestone 3, not alone in the sky.

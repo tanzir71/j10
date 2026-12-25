@@ -1,5 +1,7 @@
 // Downloads, decodes and colours the ground away from the main thread, so flying never waits for a picture.
 import { RUNWAYS } from './places.js';
+import { clearance, plant } from './plant.js';
+import { flatWater, waterIn } from './water.js';
 import { D, DELTA, EARTH, SOURCES, fill, latOf, lonOf, smooth, tileOf } from './sources.js';
 
 const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, live = new Map();
@@ -44,9 +46,9 @@ export async function heights(x, y, z, signal) {
 }
 function flatten(h, x, y, z, n) {                          // press the ground level under each runway and ease it back over 400 m
   for (const r of RUNWAYS) {
-    const a = tileOf(...r.le, z), b = tileOf(...r.he, z), mpp = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / n, p = 900 / (mpp * n); if (Math.max(a[0], b[0]) + p <= x || Math.min(a[0], b[0]) - p >= x + 1 || Math.max(a[1], b[1]) + p <= y || Math.min(a[1], b[1]) - p >= y + 1) continue;
+    const a = tileOf(...r.le, z), b = tileOf(...r.he, z), mpp = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / n, c = clearance(r), p = 1900 / (mpp * n); if (Math.max(a[0], b[0]) + p <= x || Math.min(a[0], b[0]) - p >= x + 1 || Math.max(a[1], b[1]) + p <= y || Math.min(a[1], b[1]) - p >= y + 1) continue;
     const ax = (a[0] - x) * n, ay = (a[1] - y) * n, bx = (b[0] - x) * n, by = (b[1] - y) * n, L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, s = Math.abs(px * uy - py * ux) * mpp, o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(200, 600, Math.hypot(Math.max(0, s - 60), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, side = (px * -uy + py * ux) * mpp, s = Math.abs(side), o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(200, 600, Math.hypot(Math.max(0, s - (side < 0 ? c.left : c.right) * Math.sign(side) - 0), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
   }
 }
 function padded(h) {
@@ -54,10 +56,27 @@ function padded(h) {
   for (let j = 1; j <= n; j++) { o[j * w] = o[j * w + 1]; o[j * w + n + 1] = o[j * w + n]; } o.copyWithin(0, w, 2 * w); o.copyWithin((n + 1) * w, n * w, (n + 1) * w); return o;
 }
 
+/** Grass inside an airfield fence gets 242 in the fourth channel: no paddy grows there. */
+function mown(a, x, y, z) {
+  for (const r of RUNWAYS) {
+    const p = tileOf(...r.le, z), q = tileOf(...r.he, z), m = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / 512, far = 2600 / m / 512; if (Math.max(p[0], q[0]) + far < x || Math.min(p[0], q[0]) - far > x + 1 || Math.max(p[1], q[1]) + far < y || Math.min(p[1], q[1]) - far > y + 1) continue;
+    const ax = (p[0] - x) * 512, ay = (p[1] - y) * 512, bx = (q[0] - x) * 512, by = (q[1] - y) * 512, L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, c = clearance(r), e = c.end / m; for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) { const px = i - ax, py = j - ay, t = px * ux + py * uy, s = (px * -uy + py * ux) * m, o = (j * 512 + i) * 4 + 3; if (a[o] > 242 && t > -e && t < L + e && s > c.left && s < c.right) a[o] = 242; }
+  }
+}
+const known = new Map();
+/** Heights and flat water of one tile, kept for the next picture of the same area. */
+function level(x, y, z, signal) { const k = `${z}/${x}/${y}`; let p = known.get(k); if (!p) { p = heights(x, y, z).then((h) => ({ h, m: h && flatWater(h, 512, (EARTH * Math.cos(latOf(y + .5, z) * D)) / 2 ** z / 512) })); known.set(k, p); p.catch(() => known.delete(k)); if (known.size > 10) known.delete(known.keys().next().value); } return p; }
 const JOBS = {
-  async image([x, y, z], signal) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, { ...RAW, imageOrientation: 'flipY' }); return [b, [b]]; },
+  /** The picture, with fresh water marked in its fourth channel: 255 is land, 128 is water. */
+  async image([x, y, z], signal) {
+    const flip = { ...RAW, imageOrientation: 'flipY' }; if (z < WET) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, flip); return [b, [b]]; }
+    const up = Math.max(0, z - 12), k = 2 ** up, [[c, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> up, y >> up, z - up).catch(() => null)]); if (!l?.h) { const b = await createImageBitmap(c, flip); return [b, [b]]; }
+    const A = g.getImageData(0, 0, 512, 512), a = A.data, w = waterIn(a, l.m, (x % k) * 512 / k, (y % k) * 512 / k, 1 / k); for (let i = 0; i < w.length; i++) a[i * 4 + 3] = 255 - 127 * w[i]; mown(a, x, y, z); const b = await createImageBitmap(A, flip); return [b, [b]];
+  },
+  async plant([x, y, z], signal) { const [[, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> 1, y >> 1, 12)]), o = plant(x, y, g.getImageData(0, 0, 512, 512).data, l.h); return [o, [o.data.buffer, o.index.buffer]]; },
   async height([x, y, z], signal) { const g = padded(await heights(x, y, z, signal)); return [g, [g.buffer]]; },
 };
+const WET = 11;                                           // coarser pictures are too far away for a river to shine
 self.onmessage = async ({ data: { id, job, args, stop } }) => {
   if (stop) return live.get(id)?.abort(); const c = new AbortController(); live.set(id, c);
   try { const [out, move] = await JOBS[job](args, c.signal); if (c.signal.aborted) throw new DOMException('stopped', 'AbortError'); self.postMessage({ id, out }, move); } catch (e) { self.postMessage({ id, error: e.message || String(e), abort: e.name === 'AbortError' }); } finally { live.delete(id); }

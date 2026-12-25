@@ -1,11 +1,12 @@
 // Where you can start, what you can see, and the runways. Degrees, metres. Peak heights are from Natural Earth, runways from OurAirports (public domain).
+// field: where the rest of the airfield lies, read off the satellite picture. side: -1 left, 1 right of the first runway number. taxi: metres to the parallel taxiway, 0 for none. stubs: where taxiways leave the runway. apron: from, to, distance, depth.
 export const RUNWAYS = [
-  { id: 'VGHS', name: 'Dhaka', full: 'Kurmitola, Dhaka', no: ['14', '32'], le: [23.85503, 90.388496], he: [23.831699, 90.406898], len: 3200, wid: 45, elev: 8 },
-  { id: 'VGEG', name: 'Chattogram', full: 'Zahurul Haque, Chattogram', no: ['05', '23'], le: [22.240801, 91.802696], he: [22.2584, 91.823898], len: 2940, wid: 45, elev: 3.7 },
-  { id: 'VGCB', name: "Cox's Bazar", full: "Cox's Bazar", no: ['17', '35'], le: [21.4613, 91.961998], he: [21.4431, 91.965698], len: 2070, wid: 45, elev: 3.7 },
-  { id: 'VGJR', name: 'Jashore', full: 'Matiur Rahman, Jashore', no: ['16', '34'], le: [23.1938, 89.156303], he: [23.1738, 89.165298], len: 2438, wid: 45, elev: 6.1 },
-  { id: 'VGSD', name: 'Saidpur', full: 'Saidpur', no: ['16', '34'], le: [25.767, 88.905701], he: [25.751499, 88.912102], len: 1829, wid: 30, elev: 38 },
-  { id: 'VGSY', name: 'Sylhet', full: 'Osmani, Sylhet', no: ['11', '29'], le: [24.9683, 91.8536], he: [24.958099, 91.879997], len: 2889, wid: 45, elev: 15 },
+  { id: 'VGHS', name: 'Dhaka', full: 'Kurmitola, Dhaka', no: ['14', '32'], le: [23.85503, 90.388496], he: [23.831699, 90.406898], len: 3200, wid: 45, elev: 8, field: { side: -1, taxi: 505, stubs: [0, 1465, 2580, 3200], apron: [380, 2200, 560, 200], hangars: 9, terminal: 1450, tower: 1150 } },
+  { id: 'VGEG', name: 'Chattogram', full: 'Zahurul Haque, Chattogram', no: ['05', '23'], le: [22.240801, 91.802696], he: [22.2584, 91.823898], len: 2940, wid: 45, elev: 3.7, field: { side: 1, taxi: 0, stubs: [1090, 1480], apron: [1080, 1560, 235, 130], hangars: 3, terminal: 1330, tower: 1040 } },
+  { id: 'VGCB', name: "Cox's Bazar", full: "Cox's Bazar", no: ['17', '35'], le: [21.4613, 91.961998], he: [21.4431, 91.965698], len: 2070, wid: 45, elev: 3.7, field: { side: -1, taxi: 0, stubs: [1500, 1780], apron: [1440, 1840, 150, 110], hangars: 2, terminal: 1640, tower: 1400 } },
+  { id: 'VGJR', name: 'Jashore', full: 'Matiur Rahman, Jashore', no: ['16', '34'], le: [23.1938, 89.156303], he: [23.1738, 89.165298], len: 2438, wid: 45, elev: 6.1, field: { side: 1, taxi: 118, stubs: [330, 640, 1250, 2300], apron: [330, 960, 165, 120], hangars: 5, terminal: 800, tower: 1040 } },
+  { id: 'VGSD', name: 'Saidpur', full: 'Saidpur', no: ['16', '34'], le: [25.767, 88.905701], he: [25.751499, 88.912102], len: 1829, wid: 30, elev: 38, field: { side: -1, taxi: 0, stubs: [470, 640], apron: [420, 700, 130, 90], hangars: 1, terminal: 560, tower: 380 } },
+  { id: 'VGSY', name: 'Sylhet', full: 'Osmani, Sylhet', no: ['11', '29'], le: [24.9683, 91.8536], he: [24.958099, 91.879997], len: 2889, wid: 45, elev: 15, field: { side: 1, taxi: 0, stubs: [1975, 2195], apron: [1900, 2320, 270, 130], hangars: 2, terminal: 2110, tower: 1850 } },
 ];
 export const SIGHTS = [
   { id: 'everest', name: 'Everest', at: [27.988, 86.925], h: 8848 }, { id: 'kanchenjunga', name: 'Kanchenjunga', at: [27.703, 88.147], h: 8586 }, { id: 'makalu', name: 'Makalu', at: [27.889, 87.088], h: 8485 },

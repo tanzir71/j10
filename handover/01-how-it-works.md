@@ -12,7 +12,12 @@ Where the code and this page disagree, the code wins.
 | `src/effects.js` | Vapour, trails, burner, lamps, shadow, sea wash, rain near the jet |
 | `src/world.js` | Terrain, pictures, sea, haze, clouds, runways |
 | `src/gbuffer.js` | Draws the world once into colour and direction. Everything in the world scene must use `facing`, `painted` or `solid` from here |
-| `src/ground.worker.js`, `src/crew.js` | Downloads and decodes pictures and heights off the main thread |
+| `src/ground.worker.js`, `src/crew.js` | Downloads and decodes pictures and heights off the main thread, and plants each tile |
+| `src/water.js` | Finds rivers and lakes in the heights and the picture |
+| `src/plant.js` | Decides what stands where. Plain numbers, no three.js, runs in the worker |
+| `src/models.js`, `src/airfield.js` | Shapes of trees, houses, boats and towers, and everything beside a runway |
+| `src/planting.js` | Draws all of it, with sway, shadows and three levels of detail |
+| `src/noise.js` | One small 3D noise picture shared by the ground and the planting |
 | `src/sky.worker.js`, `src/warm.js` | Unpacks the sky and the waves, compiles shaders in the background |
 | `src/sources.js` | Where the ground comes from. Plain data, shared with the workers |
 | `src/film.js` | Blur, glow, exposure, grade, lens |
@@ -28,7 +33,8 @@ Where the code and this page disagree, the code wins.
 |---|---|
 | Distance behind | 18.5 m for the J-10C, 14 m for the Yak-130. Close is ×0.72, far ×1.7 |
 | Field of view | 52°, up to 6° wider with speed and 3° with the burner |
-| Follow | Turns after the jet at 3.2 per second, and takes 38% of its bank |
+| Follow | Turns after the jet at 2.4 per second, and takes 38% of its bank |
+| Life | Three slow turns of 0.35, 0.15 and 0.04 degrees, and up to 25 cm of drift. The Camera sway slider scales it, zero is off. It starts at zero when the system asks for less motion |
 | Drops back | Up to 2.6 m under hard acceleration |
 
 This delay is what gives the jet weight. Do not lock the camera to it.
@@ -55,7 +61,18 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 - Heights and pictures stream from Mapterhorn at true scale, about 18 m per height point and 9 m per picture pixel over Bangladesh. If it fails, heights come from the AWS terrain tiles and pictures from EOX 2016, tile by tile.
 - Over Bangladesh the EOX 2016 picture is blended in, because Mapterhorn has brown patches near Dhaka.
 - The sea is a shader wherever the height is zero. Its waves are baked from a real wind spectrum by `npm run waves`: two looping sheets, used at 420 m, 1,290 m, 40 m and 13 m.
+- Rivers and lakes are found from dead flat ground in the heights and from the picture, and drawn as fresh water.
+- The picture's fourth channel says what the ground is: 255 land, 242 mown airfield grass, 128 water. It is always read from the sharp picture, never a smaller copy.
 - Clouds, sky and sun come from the takram libraries. Rain exists only under the cloud, so you can climb out of it into the sun.
+
+## Things that stand on the ground
+
+- They grow from zoom 13 tiles below about 2,300 m, in full from 1,500 m down, and rise out of the ground between 6 and 4 km away. The tile's address is the seed, so a village is the same every time.
+- Green in the picture becomes trees, grey near a town in `TOWNS` becomes streets, and the delta gets homesteads: houses round a yard, a pond, trees, joined by raised earth roads. Boats lie where a village meets the water.
+- Elsewhere: palms and coconut on the coasts, pines above 2,100 m, and limestone towers with trees on top around Phang Nga.
+- Three levels of detail, changing at 250 m and 1,000 m. A new kind goes in `KINDS` in `src/plant.js` and `src/models.js`, in the same order.
+- Everything beside a runway comes from its `field` line in `src/places.js`.
+- You cannot hit a tree or a house. Only the ground counts.
 
 **A new place is one line** in `STARTS`: position, height, speed, heading, haze, wind. A new sight is one line in `SIGHTS`. A new runway is one line in `RUNWAYS`.
 
@@ -68,7 +85,9 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 | Wind | 4 to 9 m/s, per place | 10 m/s from the south |
 | Cloud cover | 26% | 74% |
 
-Blur is a full 1/60 s shutter, 5.5 px far and 11 px near at 1080 lines. Vignette 0.20, grain 0.022, sharpening 0.30.
+Blur is a full 1/60 s shutter, 1 px far and 2 px near at 1080 lines, 2.6 times that while the camera circles the jet. Vignette 0.20, grain 0.022, sharpening 0.15, S curve 0.15.
+
+White water appears only where a strong gust breaks a steep wave, and at the shore.
 
 ## Detail
 
@@ -77,7 +96,7 @@ Blur is a full 1/60 s shutter, 5.5 px far and 11 px near at 1080 lines. Vignette
 | Screen pixels, at most | 1 | 1.1 | 2 |
 | World drawn at | 72% | 84% | 100% |
 | Ground error in pixels | 5 | 2.5 | 1.5 |
-| Clouds, share of the world size | 50% | 75% | 100% |
+| Clouds, share of the world size | 50% | 55% | 100% |
 | Blur samples | 6 | 10 | 16 |
 | Ground in memory | 260 MB | 330 MB | 480 MB |
 

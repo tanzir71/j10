@@ -1,8 +1,8 @@
 // Two looks only: a warm late afternoon, or real rain. One wind, asked by everything: the sea, the clouds, the rain, the sound and the jet itself.
 import { clamp } from './jet.js';
-/** The same gust the sea shader draws, so a dark patch coming across the water is a bump you will feel. x east, z south, metres. speed in m/s, 0.15 is a lull and 1 a full gust. Change it here and in world.js together. */
+/** The same gust the sea shader draws, so a dark patch coming across the water is a bump you will feel. x east, z south, metres, t: world.time. speed in m/s, 0.15 is a lull and 1 a full gust. Change it here and in world.js together. */
 export function gust(x, z, t, w) {
-  const qx = x - w.x * t * .8, qz = z - w.z * t * .8, g = .5 + .5 * (.50 * Math.sin(qx * .047 + qz * .021 + .7) + .30 * Math.sin(-qx * .031 + qz * .079 + 2.1) + .20 * Math.sin(qx * .113 - qz * .067 + 4.4)); return .15 + .85 * g * g;
+  const qx = x - w.x * t * .8, qz = w.z * t * .8 - z, g = .5 + .5 * (.50 * Math.sin(qx * .047 + qz * .021 + .7) + .30 * Math.sin(-qx * .031 + qz * .079 + 2.1) + .20 * Math.sin(qx * .113 - qz * .067 + 4.4)); return .15 + .85 * g * g;
 }
 /** from: degrees the wind comes from. Returns its velocity on the ground, x east and z south. */
 export const windFrom = (from, speed) => ({ from, speed, x: -Math.sin(from / 57.29578) * speed, z: Math.cos(from / 57.29578) * speed });

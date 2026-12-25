@@ -10,7 +10,7 @@ const EARLY = { sun: [1.79, 1.44, 1.30], sky: [.0106, .0184, .0438] };     // li
 const TINT = new THREE.Color(1.16, 1, .76), REACH = { j10c: 18.5, yak130: 14 };               // metres behind the jet
 export class View {
   constructor(renderer, world) {
-    this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 };
+    this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.life = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 };
     this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.skins = [];
     const L = (this.sun = new THREE.DirectionalLight('#fff', 1)); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; Object.assign(L.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 60 }); this.scene.add(L, L.target);
     world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); { const g = new THREE.PMREMGenerator(renderer), b = skyBall(); this.scene.environment = g.fromEquirectangular(b).texture; b.dispose(); } this.fx = new Effects(this);
@@ -41,20 +41,20 @@ export class View {
     n.gear.visible = s.gear > .02; n.gear.scale.y = Math.max(.05, s.gear); for (const f of this.jet.flames) { f.visible = s.ab > .05; f.scale.set(1, 1, s.ab * (1 + .05 * Math.sin(this.t * 90))); }
     // camera
     this.shake += (buffet(s) - this.shake) * Math.min(1, dt * 12); const k = Math.min(1, dt * 9), cam = this.camera; L.yaw += (L.ty - L.yaw) * k; L.pitch += (L.tp - L.pitch) * k; this.zoom += ((input?.zoom ? 1 : 0) - this.zoom) * Math.min(1, dt * 7);
-    const fast = this.mode === 'chase' ? 6 * clamp((s.V - 140) / 260, 0, 1) + 3 * s.ab : 0; this.kick = this.kick === null || this.still ? fast : this.kick + (fast - this.kick) * Math.min(1, dt * 1.5); const fov = (this.mode === 'chase' ? 52 + this.kick : 40) * (1 - this.zoom) + 20 * this.zoom;
+    const fast = this.mode === 'chase' ? 6 * clamp((s.V - 140) / 260, 0, 1) + 3 * s.ab : 0; this.kick = this.kick === null || this.still ? fast : this.kick + (fast - this.kick) * Math.min(1, dt * 2); const fov = (this.mode === 'chase' ? 52 + this.kick : 40) * (1 - this.zoom) + 20 * this.zoom;
     if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); this.world.camera.fov = fov; this.world.camera.updateProjectionMatrix(); }
-    this[this.mode](s, dt, q); cam.updateMatrixWorld(); const W = this.world.camera; W.matrixWorld.multiplyMatrices(this.body, cam.matrixWorld); W.matrixWorld.decompose(W.position, W.quaternion, W.scale); W.updateMatrixWorld(); this.world.film.u(this.world.film.blur, { uFocus: REACH[this.id] * this.far + 5 }); this.world.film.mark(dt);
+    this[this.mode](s, dt, q); cam.updateMatrixWorld(); const W = this.world.camera; W.matrixWorld.multiplyMatrices(this.body, cam.matrixWorld); W.matrixWorld.decompose(W.position, W.quaternion, W.scale); W.updateMatrixWorld(); this.world.film.u(this.world.film.blur, { uFocus: REACH[this.id] * this.far + 5 }); this.world.film.mark(dt); this.world.film.sun(this.world.sun, 1 - this.world.wet);
     this.fx.update(s, dt, frame, s.p[1] - s.ground - (s.j.gearH - .12), s.ground);
   }
-  /** Behind and a little above. The camera turns after the jet does, so you see it roll and pull before the world swings round. */
+  /** Behind and a little above. The camera turns after the jet does, so you see it roll and pull before the world swings round. It is never dead still: three slow turns, .35, .15 and .04 degrees, scaled by life. */
   chase(s, dt, q) {
     const cam = this.camera, L = this.look, nose = new THREE.Vector3(0, 0, -1).applyQuaternion(q), dir = (s.V > 25 ? new THREE.Vector3(...s.v).normalize() : nose.clone()).lerp(nose, .25).normalize(), N = (f, o) => (Math.sin(this.t * f + o) + Math.sin(this.t * f * 1.71 + o * 2.3)) * .5 * this.shake;
     this.rollCam += (clamp(Math.cos(s.gam || 0) * s.phi, -2.2, 2.2) * .38 - this.rollCam) * (this.still ? 1 : 1 - Math.exp(-dt / .28));
     const up = Math.abs(dir.y) > .96 ? new THREE.Vector3(0, 1, 0).applyQuaternion(q) : new THREE.Vector3(0, 1, 0), want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, up)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.rollCam));
-    if (this.still || this.cam.angleTo(want) > 1.6) this.cam.copy(want); else this.cam.slerp(want, 1 - Math.exp(-dt * 3.2));
+    if (this.still || this.cam.angleTo(want) > 1.6) this.cam.copy(want); else this.cam.slerp(want, 1 - Math.exp(-dt * 2.4));
     const ax = s.acc ? s.acc[0] * dir.x + s.acc[1] * dir.y + s.acc[2] * dir.z : 0; this.push += (clamp(ax * .10, -1.6, 2.6) - this.push) * Math.min(1, dt * 2.2);                       // falls back a little when the burner lights
-    const d = REACH[this.id] * this.far + this.push, view = this.cam.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(L.pitch, L.yaw, 0, 'YXZ'))), p = new THREE.Vector3(0, d * .19, d).applyQuaternion(view), I = q.clone().invert(); p.y = Math.max(p.y, s.ground - s.p[1] + 1.4);
-    cam.position.copy(p).applyQuaternion(I); cam.quaternion.copy(I).multiply(view).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.075 + N(77, 3) * .0024 + s.ab * Math.sin(this.t * 61) * .0005, N(67, 4) * .0016, N(59, 5) * .002)));
+    const d = REACH[this.id] * this.far + this.push, view = this.cam.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(L.pitch, L.yaw, 0, 'YXZ'))), T = this.t, on = this.still ? 0 : this.life, n = (f, o) => (Math.sin(T * f * 6.283 + o) + Math.sin(T * f * 9.87 + o * 2.7) * .6 + Math.sin(T * f * 3.71 + o * 4.1) * .8) / 1.7, turn = (o) => (n(.3, o) * .35 + n(1.1, o + 9) * .15 + n(3.5, o + 21) * .04) * DEG * on, p = new THREE.Vector3(n(.21, 5) * .22 * on, d * .19 + n(.27, 2) * .12 * on, d + n(.17, 7) * .25 * on).applyQuaternion(view), I = q.clone().invert(); p.y = Math.max(p.y, s.ground - s.p[1] + 1.4);
+    cam.position.copy(p).applyQuaternion(I); cam.quaternion.copy(I).multiply(view).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.075 + turn(1) + N(77, 3) * .0024 + s.ab * Math.sin(this.t * 61) * .0005, turn(2) + N(67, 4) * .0016, turn(3) * .7 + N(59, 5) * .002)));
   }
   /** A slow circle, for the start screen. shift moves the jet right by that many pixels, clear of the panel. */
   circle(s, dt, q) {

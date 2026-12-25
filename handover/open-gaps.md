@@ -4,9 +4,10 @@ Most important first.
 
 | Gap | What it means | What to do |
 |---|---|---|
-| Speed is known on one machine only | 58 to 60 frames a second on a Ryzen 5 5600G with built-in Radeon. No other laptop, phone, Firefox or Safari has been tried | Try them. Automatic detail should catch the slow ones |
+| Speed is known on one machine only | A Ryzen 5 5600G with built-in Radeon holds close to 60 frames a second. No other laptop, phone, Firefox or Safari has been tried | Try them. Automatic detail should catch the slow ones |
 | **The J-10C paint is a guess** | Bangladesh signed for the J-10CE on 24 December 2026. The number is reported as 20 and none has been delivered. Grey, number 26101 and wing roundels are invented | Repaint in `tools/blender/livery.py` when the first photo appears |
-| **The ground is soft below about 1,000 m** | The free pictures stop at 9 m per pixel | Milestone 2 |
+| Trees and houses are invented | The picture says where green and town are. The shapes, streets and plots are made up, so no real building can be found | Fine for this game. Real landmarks could be placed by hand in `src/places.js` |
+| Trees and houses cannot be hit | You fly through them | Leave it, unless he wants crashes there |
 | **The sun is placed for the picture** | It always stands 25° up in the west, whatever the date | Leave it, unless he asks for real time |
 | Yak-130 climbs and lifts off too well | 99 m/s against 65, 294 m against 550 | Published figures do not fit together. Leave it |
 | J-10C lift limit and approach speed | No source found. 26° and 13° are placeholders | Tune by feel |
