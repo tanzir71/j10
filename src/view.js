@@ -6,21 +6,26 @@ import { getSunLightColor, SkyLightProbe } from '@takram/three-atmosphere';
 import { DEG, clamp, buffet } from './jet.js';
 import { Effects } from './effects.js';
 
+const EARLY = { sun: [1.79, 1.44, 1.30], sky: [.0106, .0184, .0438] };     // light on the jet until the sky tables are in
 const TINT = new THREE.Color(1.16, 1, .76), REACH = { j10c: 18.5, yak130: 14 };               // metres behind the jet
 export class View {
   constructor(renderer, world) {
     this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 };
     this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.skins = [];
     const L = (this.sun = new THREE.DirectionalLight('#fff', 1)); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; Object.assign(L.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 60 }); this.scene.add(L, L.target);
-    world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); this.scene.environment = skyBall(); this.fx = new Effects(this);
+    world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); { const g = new THREE.PMREMGenerator(renderer), b = skyBall(); this.scene.environment = g.fromEquirectangular(b).texture; b.dispose(); } this.fx = new Effects(this);
   }
-  async setJet(id) {
-    if (!this.jets[id]) {
+  /** Load one jet's model, once. */
+  preload(id) {
+    return (this.jets[id] ??= (async () => {
       const g = (await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`)).scene, j = { out: g, n: {} };
       g.traverse((m) => { if (m.name) j.n[m.name] = m; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.material.name === 'canopy_glass') { m.material = new THREE.MeshPhysicalMaterial({ color: '#0c1114', roughness: .03, transparent: true, opacity: .45, depthWrite: false, envMapIntensity: 1.6 }); m.castShadow = false; m.renderOrder = 5; } } });
-      j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); this.jets[id] = j;
-    }
-    if (this.jet) this.scene.remove(this.jet.out); this.jet = this.jets[id]; this.id = id; this.scene.add(this.jet.out); this.skins = new Set(); this.jet.out.traverse((m) => { if (m.isMesh && m.material.name === 'skin') this.skins.add(m.material); }); this.fx.setJet(id);
+      j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); return j;
+    })());
+  }
+  async setJet(id) {
+    const j = await this.preload(id); if (this.jet === j) return;
+    if (this.jet) this.scene.remove(this.jet.out); this.jet = j; this.id = id; this.scene.add(this.jet.out); this.skins = new Set(); this.jet.out.traverse((m) => { if (m.isMesh && m.material.name === 'skin') this.skins.add(m.material); }); this.fx.setJet(id);
   }
   setSize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   /** s: the jet, dt seconds, frame: Matrix4 from the jet's world axes (x east, y up, z south) to Earth-centred metres. Sets both cameras. */
@@ -28,7 +33,7 @@ export class View {
     const n = this.jet.n, q = new THREE.Quaternion(...s.q), L = this.look; this.t += dt; this.body.makeRotationFromQuaternion(q).premultiply(frame);
     // light, in the jet's axes
     const back = new THREE.Quaternion().setFromRotationMatrix(this.body).invert(), sd = this.world.sun.clone().applyQuaternion(back), at = new THREE.Vector3().setFromMatrixPosition(this.body);
-    if (this.world.ready) { getSunLightColor(this.world.lut.transmittanceTexture, at, this.world.sun, this.sun.color); this.probe.irradianceTexture = this.world.lut.irradianceTexture; this.probe.sunDirection.copy(this.world.sun); this.probe.worldToECEFMatrix.copy(this.body); this.probe.update(); }
+    if (!this.world.ready) { this.sun.color.setRGB(...EARLY.sun); this.probe.sh.coefficients[0].set(...EARLY.sky); } else { getSunLightColor(this.world.lut.transmittanceTexture, at, this.world.sun, this.sun.color); this.probe.irradianceTexture = this.world.lut.irradianceTexture; this.probe.sunDirection.copy(this.world.sun); this.probe.worldToECEFMatrix.copy(this.body); this.probe.update(); }
     const L_ = this.sun, c = this.probe.sh.coefficients[0]; this.scene.environmentIntensity = (((c.x + c.y + c.z) / 3 / .5642) / Math.PI) * 1.05; const wet = this.world.wet; L_.color.multiply(TINT); L_.intensity = .56 * (1 - .94 * wet); for (const m of this.skins) { m.roughness = .52 - .30 * wet; m.color.setScalar(1 - .32 * wet); } this.sun.position.copy(sd).multiplyScalar(30); this.scene.environmentRotation.setFromQuaternion(q.clone().invert());       // the sky stays level while the jet rolls
     // moving parts
     const e = clamp(s.c.pitch, -1, 1), a = clamp(s.c.roll, -1, 1), set = (k, x, y = 0, z = 0) => n[k]?.rotation.set(x, y, z), tail = this.id === 'yak130';

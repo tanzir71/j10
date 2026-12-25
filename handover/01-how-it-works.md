@@ -11,6 +11,10 @@ Where the code and this page disagree, the code wins.
 | `src/view.js` | The jet model, its light and the chase camera |
 | `src/effects.js` | Vapour, trails, burner, lamps, shadow, sea wash, rain near the jet |
 | `src/world.js` | Terrain, pictures, sea, haze, clouds, runways |
+| `src/gbuffer.js` | Draws the world once into colour and direction. Everything in the world scene must use `facing`, `painted` or `solid` from here |
+| `src/ground.worker.js`, `src/crew.js` | Downloads and decodes pictures and heights off the main thread |
+| `src/sky.worker.js`, `src/warm.js` | Unpacks the sky and the waves, compiles shaders in the background |
+| `src/sources.js` | Where the ground comes from. Plain data, shared with the workers |
 | `src/film.js` | Blur, glow, exposure, grade, lens |
 | `src/weather.js` | Wind, gusts, bumps, sun position |
 | `src/places.js` | Starts, sights and runways: plain data |
@@ -65,6 +69,23 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 | Cloud cover | 26% | 74% |
 
 Blur is a full 1/60 s shutter, 5.5 px far and 11 px near at 1080 lines. Vignette 0.20, grain 0.022, sharpening 0.30.
+
+## Detail
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Screen pixels, at most | 1 | 1.1 | 2 |
+| World drawn at | 72% | 84% | 100% |
+| Ground error in pixels | 5 | 2.5 | 1.5 |
+| Clouds, share of the world size | 50% | 75% | 100% |
+| Blur samples | 6 | 10 | 16 |
+| Ground in memory | 260 MB | 330 MB | 480 MB |
+
+Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times.
+
+## Starting up
+
+The jet's model loads, its shaders compile, and the start screen appears over a plain sky (`Veil` in `src/world.js`). Behind it the sky tables, clouds and ground load. `GAME.there` is true when the ground under the jet has arrived. A new material is compiled ahead by `warm()` only if it is in the scene at that moment.
 
 ## Screens
 

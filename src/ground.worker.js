@@ -1,0 +1,64 @@
+// Downloads, decodes and colours the ground away from the main thread, so flying never waits for a picture.
+import { RUNWAYS } from './places.js';
+import { D, DELTA, EARTH, SOURCES, fill, latOf, lonOf, smooth, tileOf } from './sources.js';
+
+const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, live = new Map();
+const canvas = (w, h) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })]; };
+const bitmap = async (r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return createImageBitmap(await r.blob(), RAW); };
+const get = (url, signal) => fetch(url, { signal }).then(bitmap);
+
+// ---- pictures: Mapterhorn everywhere, blended into a hand-graded 2016 mosaic over Bangladesh
+const GRADE = [[24, 168, 176], [40, 164, 184], [38, 158, 164]].map(([lo, hi, top]) => Uint8Array.from({ length: 256 }, (_, v) => 10 + top * Math.min(1, Math.max(0, (v - lo) / (hi - lo))) ** .95));   // takes the blue haze out
+const inDelta = (x, y, z) => z >= 6 && z <= 13 && lonOf(x + 1, z) > DELTA.w && lonOf(x, z) < DELTA.e && latOf(y, z) > DELTA.s && latOf(y + 1, z) < DELTA.n;
+/** Four 256 pixel tiles of the 2016 mosaic make one of ours. */
+async function mosaic(g, x, y, z, signal, strict) {
+  await Promise.all([0, 1, 2, 3].map(async (i) => { const m = await get(fill(SOURCES.delta, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (strict || e.name === 'AbortError') throw e; return null; }); if (!m) return; g.drawImage(m, (i & 1) * 256, (i >> 1) * 256, 256, 256); m.close(); }));
+}
+/** The picture for one tile as a 512 canvas. Mapterhorn down: the 2016 mosaic everywhere. Coarser snow, but never a blank Earth. */
+export async function picture(x, y, z, signal) {
+  const n = 512, [c, g] = canvas(n, n), url = fill(SOURCES.image.url, z, x, y), stop = (e) => { if (e.name === 'AbortError' || signal?.aborted) throw e; };
+  let other = null, ok = true; const both = inDelta(x, y, z), only = both && lonOf(x, z) > DELTA.w + DELTA.soft && lonOf(x + 1, z) < DELTA.e - DELTA.soft && latOf(y + 1, z) > DELTA.s + DELTA.soft && latOf(y, z) < DELTA.n - DELTA.soft;     // deep inside the mosaic the first picture would never show
+  if (only) { try { await mosaic(g, x, y, z, signal, true); const A = g.getImageData(0, 0, n, n), a = A.data; for (let k = 0; k < a.length; k += 4) for (let q = 0; q < 3; q++) a[k + q] = GRADE[q][a[k + q]]; g.putImageData(A, 0, 0); return [c, g]; } catch (e) { stop(e); } }
+  const jobs = [get(url, signal).then((b) => { g.drawImage(b, 0, 0, n, n); b.close(); }).catch((e) => { stop(e); ok = false; })];
+  if (both) { const [, g2] = canvas(n, n); jobs.push(mosaic(g2, x, y, z, signal, true).then(() => { other = g2; }).catch(stop)); }
+  await Promise.all(jobs); if (!ok) { g.fillStyle = '#5b6b4a'; g.fillRect(0, 0, n, n); if (!other) { await mosaic(g, x, y, z, signal, false); return [c, g]; } }
+  if (!other) return [c, g];
+  const A = g.getImageData(0, 0, n, n), a = A.data, b = other.getImageData(0, 0, n, n).data, fx = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const lon = lonOf(x + i / n, z); fx[i] = smooth(DELTA.w, DELTA.w + DELTA.soft, lon) * (1 - smooth(DELTA.e - DELTA.soft, DELTA.e, lon)); }
+  for (let j = 0, k = 0; j < n; j++) {
+    const lat = latOf(y + j / n, z), fy = smooth(DELTA.s, DELTA.s + DELTA.soft, lat) * (1 - smooth(DELTA.n - DELTA.soft, DELTA.n, lat));
+    for (let i = 0; i < n; i++, k += 4) { const f = ok ? fx[i] * fy : 1; if (f > 0) for (let q = 0; q < 3; q++) a[k + q] += (GRADE[q][b[k + q]] - a[k + q]) * f; }
+  }
+  g.putImageData(A, 0, 0); return [c, g];
+}
+
+// ---- heights: one grid of metres per tile, south row first, with a spare row and column round it that neighbours fill in
+/** Raw metres, north row first, 512 x 512. Open sea has no tile: null. Mapterhorn down: four AWS tiles make one of ours, sea floor lifted to zero. */
+export async function heights(x, y, z, signal) {
+  const n = 512; let r = null, sea = false; try { r = await fetch(fill(SOURCES.height.url, z, x, y), { signal }); if (r.status === 404) sea = true; } catch (e) { if (e.name === 'AbortError' || signal?.aborted) throw e; }
+  if (sea) return null; const [, g] = canvas(n, n); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, n, n);
+  if (r?.ok) { const b = await createImageBitmap(await r.blob(), RAW); g.drawImage(b, 0, 0); b.close(); }
+  else await Promise.all([0, 1, 2, 3].map(async (i) => { const b = await get(fill(SOURCES.heightBackup.url, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (e.name === 'AbortError') throw e; return null; }); if (!b) return; g.drawImage(b, (i & 1) * 256, (i >> 1) * 256, 256, 256); b.close(); }));
+  const d = g.getImageData(0, 0, n, n).data, out = new Float32Array(n * n); for (let i = 0, k = 0; i < out.length; i++, k += 4) out[i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; if (!r?.ok) for (let i = 0; i < out.length; i++) if (out[i] < 0) out[i] = 0;
+  if (z >= 8) flatten(out, x, y, z, n); return out;
+}
+function flatten(h, x, y, z, n) {                          // press the ground level under each runway and ease it back over 400 m
+  for (const r of RUNWAYS) {
+    const a = tileOf(...r.le, z), b = tileOf(...r.he, z), mpp = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / n, p = 900 / (mpp * n); if (Math.max(a[0], b[0]) + p <= x || Math.min(a[0], b[0]) - p >= x + 1 || Math.max(a[1], b[1]) + p <= y || Math.min(a[1], b[1]) - p >= y + 1) continue;
+    const ax = (a[0] - x) * n, ay = (a[1] - y) * n, bx = (b[0] - x) * n, by = (b[1] - y) * n, L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, s = Math.abs(px * uy - py * ux) * mpp, o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(200, 600, Math.hypot(Math.max(0, s - 60), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
+  }
+}
+function padded(h) {
+  const n = 512, w = n + 2, o = new Float32Array(w * w); if (!h) return o; for (let j = 0; j < n; j++) o.set(h.subarray((n - 1 - j) * n, (n - j) * n), (j + 1) * w + 1);
+  for (let j = 1; j <= n; j++) { o[j * w] = o[j * w + 1]; o[j * w + n + 1] = o[j * w + n]; } o.copyWithin(0, w, 2 * w); o.copyWithin((n + 1) * w, n * w, (n + 1) * w); return o;
+}
+
+const JOBS = {
+  async image([x, y, z], signal) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, { ...RAW, imageOrientation: 'flipY' }); return [b, [b]]; },
+  async height([x, y, z], signal) { const g = padded(await heights(x, y, z, signal)); return [g, [g.buffer]]; },
+};
+self.onmessage = async ({ data: { id, job, args, stop } }) => {
+  if (stop) return live.get(id)?.abort(); const c = new AbortController(); live.set(id, c);
+  try { const [out, move] = await JOBS[job](args, c.signal); if (c.signal.aborted) throw new DOMException('stopped', 'AbortError'); self.postMessage({ id, out }, move); } catch (e) { self.postMessage({ id, error: e.message || String(e), abort: e.name === 'AbortError' }); } finally { live.delete(id); }
+};

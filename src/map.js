@@ -1,6 +1,6 @@
 // The map: the same pictures as the world outside, drawn flat on a 2D canvas. Used by the small map and the full one.
 import { DEG, clamp } from './jet.js';
-import { SOURCES } from './world.js';
+import { SOURCES } from './sources.js';
 const tiles = new Map();
 function tile(z, x, y) { const n = 2 ** z; if (y < 0 || y >= n) return null; const k = `${z}/${((x % n) + n) % n}/${y}`; let t = tiles.get(k); if (!t) { t = new Image(); t.crossOrigin = 'anonymous'; t.onerror = () => { t.onerror = null; t.src = SOURCES.delta.replace('{z}', z).replace('{y}', y).replace('{x}', ((x % n) + n) % n); }; t.src = SOURCES.image.url.replace('{z}/{x}/{y}', k); tiles.set(k, t); if (tiles.size > 260) tiles.delete(tiles.keys().next().value); } return t.complete && t.naturalWidth ? t : null; }
 const merc = (lat, lon) => [(lon + 180) / 360, (1 - Math.asinh(Math.tan(lat * DEG)) / Math.PI) / 2];

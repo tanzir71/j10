@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "check": "node tools/check-flight.mjs",
     "fly": "node tools/fly.mjs",
+    "perf": "node tools/perf.mjs",
     "shoot": "node tools/shoot.mjs handover/shots",
     "waves": "python3 tools/water_waves.py public/sky",
     "models": "python3 tools/blender/jets.py public/models"

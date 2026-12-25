@@ -7,7 +7,7 @@ const U = (o) => new Map(Object.entries(o).map(([k, v]) => [k, new THREE.Uniform
 /** Motion blur for a full 1/60 s shutter, and a lens focused on the jet. The jet is drawn after this, so it is always sharp and never smears into the ground. */
 class Blur extends Effect {
   constructor(camera) {
-    super('Blur', `uniform mat4 uPrev; uniform vec4 uP; uniform float uFar; uniform float uShut; uniform float uFarPx; uniform float uNearPx; uniform float uFocus; uniform float uBack;
+    super('Blur', `uniform mat4 uPrev; uniform vec4 uP; uniform float uFar; uniform float uShut; uniform float uFarPx; uniform float uNearPx; uniform float uFocus; uniform float uBack; uniform float uN;
       vec3 safe(vec3 a) { float s = a.r + a.g + a.b; return (s >= 0. && s < 1e5) ? min(a, vec3(1.6)) : vec3(.02); }                       // one broken pixel would otherwise grow into a disc
       void mainImage(const in vec4 c, const in vec2 uv, const in float depth, out vec4 o) {
         float w = exp2(depth * log2(uFar + 1.)) - 1.; vec2 n = uv * 2. - 1.; vec3 v = vec3((n.x + uP.z) * w / uP.x, (n.y + uP.w) * w / uP.y, -w); float d = length(v);
@@ -15,10 +15,10 @@ class Blur extends Effect {
         float k = resolution.y / 1080., r = (smoothstep(uFocus + 4., uFocus * 4. + 46., d) * uFarPx * mix(1., .34, smoothstep(5000., 40000., d) * (1. - uBack)) + (1. - smoothstep(uFocus * .35, uFocus, d)) * uNearPx) * k;     // peaks and islands stay readable, the ground rushing below goes soft
         if (l < .6 && r < .35) { o = c; return; }
         float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); vec3 s = safe(c.rgb); float t = 1.;
-        for (int i = 0; i < SAMPLES; i++) { float f = (float(i) + j) / float(SAMPLES), a = float(i) * 2.39996 + j * 6.28; vec2 z = clamp(uv + vec2(cos(a), sin(a)) * sqrt(f) * r * texelSize + m * (f - .5), vec2(.001), vec2(.999)); vec3 x = safe(texture2D(inputBuffer, z).rgb); float g = 1. + r * .35 * smoothstep(.10, .30, dot(x, vec3(.3, .6, .1))); s += x * g; t += g; }     // bright points open into discs
-        o = vec4(s / t, c.a); }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, defines: new Map([['SAMPLES', '10']]), uniforms: U({ uPrev: new THREE.Matrix4(), uP: new THREE.Vector4(), uFar: camera.far, uShut: 0, uFarPx: 5.5, uNearPx: 11, uFocus: 24, uBack: 0 }) });
+        for (int i = 0; i < 16; i++) { if (float(i) >= uN) break; float f = (float(i) + j) / uN, a = float(i) * 2.39996 + j * 6.28; vec2 z = clamp(uv + vec2(cos(a), sin(a)) * sqrt(f) * r * texelSize + m * (f - .5), vec2(.001), vec2(.999)); vec3 x = safe(texture2D(inputBuffer, z).rgb); float g = 1. + r * .35 * smoothstep(.10, .30, dot(x, vec3(.3, .6, .1))); s += x * g; t += g; }     // bright points open into discs
+        o = vec4(s / t, c.a); }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, uniforms: U({ uN: 10, uPrev: new THREE.Matrix4(), uP: new THREE.Vector4(), uFar: camera.far, uShut: 0, uFarPx: 5.5, uNearPx: 11, uFocus: 24, uBack: 0 }) });
   }
-  set samples(n) { if (this.defines.get('SAMPLES') !== String(n)) { this.defines.set('SAMPLES', String(n)); this.setChanged(); } }
+  set samples(n) { this.uniforms.get('uN').value = Math.min(16, n); }
 }
 /** Draws the jet into the same high-range picture as the world, with a fresh depth buffer. */
 class NearPass extends Pass { constructor() { super('Near'); this.needsSwap = false; this.draw = null; } render(r, input) { if (!this.draw) return; const a = r.autoClear; r.autoClear = false; r.setRenderTarget(input); r.clearDepth(); this.draw(); r.autoClear = a; } }
@@ -41,9 +41,10 @@ class Print extends Effect {
   }
 }
 export class Film {
-  constructor(composer, camera) {
-    this.camera = camera; this.blur = new Blur(camera); this.near = new NearPass(); this.exposure = new Exposure(); this.print = new Print(); this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: .15, luminanceSmoothing: .10, intensity: .32, radius: .7 }); this.now = new THREE.Matrix4(); this.t = 0; this.motion = 1; this.last = null;
-    this.passes = [new EffectPass(camera, this.blur), this.near, new EffectPass(camera, this.bloom, this.exposure, new ToneMappingEffect({ mode: ToneMappingMode.AGX })), new EffectPass(camera, new FXAAEffect()), new EffectPass(camera, this.print)]; for (const p of this.passes) composer.addPass(p);
+  constructor(composer, camera, base) {
+    this.camera = camera; this.blur = new Blur(camera); this.near = new NearPass(); this.exposure = new Exposure(); this.print = new Print(); this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: .15, luminanceSmoothing: .10, intensity: .32, radius: .7 }); { const b = this.bloom, full = b.setSize.bind(b); b.setSize = (w, h) => full(Math.ceil(w / 2), Math.ceil(h / 2)); } this.now = new THREE.Matrix4();       // glow is soft: half size is plenty
+     this.t = 0; this.motion = 1; this.last = null;
+    this.passes = [new EffectPass(camera, this.blur), this.near, new EffectPass(camera, this.bloom, this.exposure, new ToneMappingEffect({ mode: ToneMappingMode.AGX })), new EffectPass(camera, new FXAAEffect()), new EffectPass(camera, this.print)]; base.route(this.passes[0], base.lit); for (const p of this.passes) composer.addPass(p);
   }
   u(e, o) { for (const [k, v] of Object.entries(o)) e.uniforms.get(k).value = v; }
   /** Once per simulated frame, after the camera has moved. The matrices are multiplied in double precision here, so nothing shakes at Earth scale. The shutter follows frame time, so slow machines do not smear more. */

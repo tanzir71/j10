@@ -4,7 +4,7 @@ Most important first.
 
 | Gap | What it means | What to do |
 |---|---|---|
-| **Speed on a real graphics card is unknown** | Everything was drawn on a machine without one | Milestone 1 |
+| Speed is known on one machine only | 58 to 60 frames a second on a Ryzen 5 5600G with built-in Radeon. No other laptop, phone, Firefox or Safari has been tried | Try them. Automatic detail should catch the slow ones |
 | **The J-10C paint is a guess** | Bangladesh signed for the J-10CE on 24 December 2026. The number is reported as 20 and none has been delivered. Grey, number 26101 and wing roundels are invented | Repaint in `tools/blender/livery.py` when the first photo appears |
 | **The ground is soft below about 1,000 m** | The free pictures stop at 9 m per pixel | Milestone 2 |
 | **The sun is placed for the picture** | It always stands 25° up in the west, whatever the date | Leave it, unless he asks for real time |
