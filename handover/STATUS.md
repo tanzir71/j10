@@ -1,6 +1,6 @@
 # Status
 
-Play it: https://tanzir71.github.io/shongkhochil/
+Play it: https://tanzir71.github.io/j10/
 
 ## Milestone 1: on the web, smooth on a laptop. Done 26 December 2026
 

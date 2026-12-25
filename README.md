@@ -2,7 +2,7 @@
 
 Fly a Bangladesh Air Force J-10C or Yak-130 from behind the jet, over the real Earth: the Himalaya to the north, the Bay of Bengal, the Andamans, Phang Nga and Krakatau to the south.
 
-**Play:** https://tanzir71.github.io/shongkhochil/
+**Play:** https://tanzir71.github.io/j10/
 
 Free flight only. Runs in the browser with no login, key or server. The ground streams in as you fly, so it needs the internet.
 
