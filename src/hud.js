@@ -1,0 +1,38 @@
+// Numbers and marks over the picture. White, thin, few. Marks that belong to the world are drawn where they really are; numbers sit still beside the jet.
+import * as THREE from 'three';
+import { DEG, KT, clamp } from './jet.js';
+import { SIGHTS, bearing, distance, offset } from './places.js';
+const INK = '#f2f5f3', FT = 3.28084, MONO = '"B612 Mono"', SANS = 'B612';
+export class Hud {
+  constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.on = 1; this.units = 'kt'; }
+  size(w, h, dpr) { this.dpr = dpr; this.c.width = w * dpr; this.c.height = h * dpr; this.w = w; this.h = h; }
+  clear() { this.x.setTransform(1, 0, 0, 1, 0, 0); this.x.clearRect(0, 0, this.c.width, this.c.height); }
+  /** s: jet, view: View, nav: {id, name, at, h}, at: [lat, lon], agl metres. ctx: another 2D context to draw to, for exports. */
+  draw(s, view, nav, at, agl, ctx) {
+    const x = ctx ?? this.x; if (!ctx) this.clear(); if (!this.on) return; if (!ctx) x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const cam = view.camera, W = this.w / 2, H = this.h / 2, f = H / Math.tan((cam.fov * DEG) / 2), toEye = this.q.copy(cam.quaternion).invert().multiply(new THREE.Quaternion(...s.q).invert());
+    // a direction at infinity, as heading and height angle in radians, to pixels
+    const sky = (hd, el) => { const v = this.v.set(Math.sin(hd) * Math.cos(el), Math.sin(el), -Math.cos(hd) * Math.cos(el)).applyQuaternion(toEye); return v.z > -.05 ? null : [W + (f * v.x) / -v.z, H - (f * v.y) / -v.z]; };
+    const line = (...p) => { if (p.some((q) => !q)) return; x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.stroke(); }, text = (t, X, Y, n = 13, al = 'left', a = 1, face = MONO) => { x.globalAlpha = a; x.font = `${n}px ${face}`; x.textAlign = al; x.textBaseline = 'middle'; x.lineWidth = 2.6; x.strokeStyle = 'rgba(12,18,22,.5)'; x.strokeText(t, X, Y); x.fillText(t, X, Y); x.globalAlpha = 1; x.strokeStyle = INK; };
+    x.strokeStyle = x.fillStyle = INK; x.lineCap = 'round'; x.lineJoin = 'round'; x.shadowColor = 'rgba(10,16,20,.85)'; x.shadowBlur = 5 * (ctx ? 1 : this.dpr); const alt = s.p[1], km = this.units !== 'kt', hd = s.hdg / DEG, va = s.V > 20 ? s.v : [Math.sin(s.hdg), 0, -Math.cos(s.hdg)], vh = Math.atan2(va[0], -va[2]), vg = Math.atan2(va[1], Math.hypot(va[0], va[2]));
+    // horizon and climb marks either side of the jet
+    const D = Math.min(300, W - 90); x.lineWidth = 1.25; const near = Math.round(vg / DEG / 10) * 10; for (const p of [near - 10, near, near + 10]) { if (Math.abs(p) > 80) continue; const e = p * DEG, k = 1 / Math.max(.25, Math.cos(e)), m = (d) => sky(vh + d * DEG * k, e); x.globalAlpha = p ? .55 : .8; const [i, o] = p ? [11.5, 13.5] : [10, 15], busy = (q) => q && Math.abs(Math.abs(q[0] - W) - D - 20) < 95 && q[1] > H && q[1] < H + 86; const lb = busy(m(-o)) || busy(m(-i)), rb = busy(m(o)) || busy(m(i)); if (!lb) line(m(-o), m(-i)); if (!rb) line(m(i), m(o)); if (p) { const l = m(-o - 1.1), r = m(o + 1.1); if (l && !lb) text(String(p).replace('-', '−'), ...l, 10.5, 'center', .7); if (r && !rb) text(String(p).replace('-', '−'), ...r, 10.5, 'center', .7); } } x.globalAlpha = 1;
+    // where the jet is going
+    const fp = sky(vh, vg); if (fp) { x.lineWidth = 1.5; x.beginPath(); x.arc(...fp, 5.5, 0, 7); x.stroke(); line([fp[0] - 14, fp[1]], [fp[0] - 5.5, fp[1]]); line([fp[0] + 5.5, fp[1]], [fp[0] + 14, fp[1]]); line([fp[0], fp[1] - 5.5], [fp[0], fp[1] - 10]);
+      if (s.gear > .5 && !s.wow) { const o = clamp((s.a - s.j.aApp) / DEG, -4, 4) * 6, X = fp[0] - 24; line([X + 4, fp[1] - 12], [X, fp[1] - 12], [X, fp[1] + 12], [X + 4, fp[1] + 12]); line([X - 3, fp[1] + o], [X + 4, fp[1] + o]); } }
+    // speed and height, level with the jet
+    const y = H + 26, spd = km ? s.ias * 3.6 : s.ias / KT, al = km ? alt : alt * FT, vs = km ? s.v[1] : s.v[1] * FT * 60, n = (v) => v.toLocaleString('en'), sign = (v, r) => (Math.abs(v) < r ? 'level' : (v > 0 ? '+' : '−') + n(Math.round(Math.abs(v) / r) * r));
+    text(n(Math.round(spd)), W - D, y, 21, 'right'); text(km ? 'km/h' : 'kt', W - D + 6, y + 2, 11, 'left', .75); text(`Mach ${s.M.toFixed(2)}`, W - D, y + 22, 11.5, 'right', .85); text(`${s.n.toFixed(1)} g`, W - D, y + 39, 11.5, 'right', s.n > 5 ? 1 : .85);
+    text(n(Math.round(al / 10) * 10), W + D + 62, y, 21, 'right'); text(km ? 'm' : 'ft', W + D + 68, y + 2, 11, 'left', .75); text(sign(vs, km ? 1 : 100), W + D + 62, y + 22, 11.5, 'right', .85); if (agl < 1500 && !s.wow) text(`${n(Math.round(agl * (km ? 1 : FT)))} to ground`, W + D + 62, y + 39, 11.5, 'right', .85);
+    // heading, with the bearing to steer
+    const Y = 34; for (let i = Math.ceil((hd - 24) / 5) * 5; i <= hd + 24; i += 5) { const X = W + (i - hd) * 6.4, big = ((i % 10) + 10) % 10 === 0, a = 1 - Math.abs(i - hd) / 27; x.globalAlpha = a; x.lineWidth = 1.2; line([X, Y + 12], [X, Y + (big ? 6 : 9)]); if (big) { const v = ((i % 360) + 360) % 360; text({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' }[v] ?? String(v), X, Y - 3, 11.5, 'center', a); } } x.globalAlpha = 1; x.lineWidth = 1.5; line([W - 4, Y + 21], [W, Y + 16], [W + 4, Y + 21]);
+    const far = (m) => { const v = km ? m / 1000 : m / 1852; return `${v < 10 ? v.toFixed(1) : n(Math.round(v))} ${km ? 'km' : 'nm'}`; };
+    // names on the sights that are really in view
+    const seen = SIGHTS.map((q) => { const d = distance(at, q.at), up = Math.atan2(q.h - alt - (d * d) / (2 * 6371000 * 1.15), d); return { ...q, d, up }; }).filter((q) => q.id === nav?.id || (!(nav?.runway && distance(q.at, nav.at) < 9000) && q.d > 1500 && q.d < (q.h > 2500 ? 260e3 : 90e3))).sort((a, b) => (b.id === nav?.id) - (a.id === nav?.id) || a.d - b.d), used = [];
+    if (nav?.runway) seen.unshift({ ...nav, d: distance(at, nav.at), up: Math.atan2(nav.h - alt, distance(at, nav.at)) }); for (const q of seen) { const to = q.id === nav?.id, p = sky(bearing(at, q.at) * DEG, q.up); if (!p || p[0] < 30 || p[0] > this.w - 60 || p[1] < 70 || p[1] > this.h - 40 || used.some((u) => Math.abs(u[0] - p[0]) < 120 && Math.abs(u[1] - p[1]) < 34)) continue; used.push(p); if (to && nav.runway && s.gear > .5 && q.d < 6000) continue; x.lineWidth = 1.2; x.globalAlpha = to ? 1 : .75; line([p[0], p[1] - 5], [p[0], p[1] - 20]); text(q.name, p[0], p[1] - 41, 12.5, 'center', to ? 1 : .85, SANS); text(far(q.d), p[0], p[1] - 28, 10.5, 'center', .8); } x.globalAlpha = 1;
+    if (nav) { const dd = ((bearing(at, nav.at) - hd + 540) % 360) - 180, X = W + clamp(dd, -25, 25) * 6.4; x.beginPath(); x.moveTo(X, Y + 13); x.lineTo(X + 4, Y + 17); x.lineTo(X, Y + 21); x.lineTo(X - 4, Y + 17); x.closePath(); x.fill(); if (Math.abs(dd) > 25) text(nav.name, X + (dd > 0 ? 10 : -10), Y + 17, 11, dd > 0 ? 'left' : 'right', .85, SANS); }
+    // the runway edges, on approach
+    if (nav?.runway && s.gear > .5 && !s.wow && distance(at, nav.at) < 2e4) { const r = nav.runway, h = bearing(r.le, r.he), end = Math.abs(((h - hd + 540) % 360) - 180) < 90, A = end ? r.le : r.he, hh = end ? h : h + 180, c = [[0, -1], [0, 1], [1, 1], [1, -1]].map(([l, w]) => { const q = offset(offset(A, hh, l * r.len), hh + 90, (w * (r.wid + 8)) / 2); return sky(bearing(at, q) * DEG, Math.atan2(r.elev - alt, distance(at, q))); }); x.globalAlpha = .85; x.lineWidth = 1.2; line(...c, c[0]); x.globalAlpha = 1; }
+    const w = s.a > s.j.aLim - 2 * DEG ? 'Too slow for this turn' : agl < 200 && s.v[1] < -agl / 6 && s.gear < .5 ? 'Pull up' : s.fuel < s.j.fuel * .1 ? 'Fuel low' : ''; if (w && !s.wow && (performance.now() / 280) % 2 < 1.4) text(w, W, H - 96, 16, 'center', 1, SANS);
+  }
+}

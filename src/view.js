@@ -1,0 +1,70 @@
+// The near scene: the jet in front of you and the camera that follows it.
+// Drawn after the world, in the jet's own axes (x right, y up, -z forward, origin at the centre of gravity), so nothing here shakes from big numbers.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { getSunLightColor, SkyLightProbe } from '@takram/three-atmosphere';
+import { DEG, clamp, buffet } from './jet.js';
+import { Effects } from './effects.js';
+
+const TINT = new THREE.Color(1.16, 1, .76), REACH = { j10c: 18.5, yak130: 14 };               // metres behind the jet
+export class View {
+  constructor(renderer, world) {
+    this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 };
+    this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.skins = [];
+    const L = (this.sun = new THREE.DirectionalLight('#fff', 1)); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; Object.assign(L.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 60 }); this.scene.add(L, L.target);
+    world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); this.scene.environment = skyBall(); this.fx = new Effects(this);
+  }
+  async setJet(id) {
+    if (!this.jets[id]) {
+      const g = (await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`)).scene, j = { out: g, n: {} };
+      g.traverse((m) => { if (m.name) j.n[m.name] = m; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.material.name === 'canopy_glass') { m.material = new THREE.MeshPhysicalMaterial({ color: '#0c1114', roughness: .03, transparent: true, opacity: .45, depthWrite: false, envMapIntensity: 1.6 }); m.castShadow = false; m.renderOrder = 5; } } });
+      j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); this.jets[id] = j;
+    }
+    if (this.jet) this.scene.remove(this.jet.out); this.jet = this.jets[id]; this.id = id; this.scene.add(this.jet.out); this.skins = new Set(); this.jet.out.traverse((m) => { if (m.isMesh && m.material.name === 'skin') this.skins.add(m.material); }); this.fx.setJet(id);
+  }
+  setSize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /** s: the jet, dt seconds, frame: Matrix4 from the jet's world axes (x east, y up, z south) to Earth-centred metres. Sets both cameras. */
+  update(s, dt, frame, input) {
+    const n = this.jet.n, q = new THREE.Quaternion(...s.q), L = this.look; this.t += dt; this.body.makeRotationFromQuaternion(q).premultiply(frame);
+    // light, in the jet's axes
+    const back = new THREE.Quaternion().setFromRotationMatrix(this.body).invert(), sd = this.world.sun.clone().applyQuaternion(back), at = new THREE.Vector3().setFromMatrixPosition(this.body);
+    if (this.world.ready) { getSunLightColor(this.world.lut.transmittanceTexture, at, this.world.sun, this.sun.color); this.probe.irradianceTexture = this.world.lut.irradianceTexture; this.probe.sunDirection.copy(this.world.sun); this.probe.worldToECEFMatrix.copy(this.body); this.probe.update(); }
+    const L_ = this.sun, c = this.probe.sh.coefficients[0]; this.scene.environmentIntensity = (((c.x + c.y + c.z) / 3 / .5642) / Math.PI) * 1.05; const wet = this.world.wet; L_.color.multiply(TINT); L_.intensity = .56 * (1 - .94 * wet); for (const m of this.skins) { m.roughness = .52 - .30 * wet; m.color.setScalar(1 - .32 * wet); } this.sun.position.copy(sd).multiplyScalar(30); this.scene.environmentRotation.setFromQuaternion(q.clone().invert());       // the sky stays level while the jet rolls
+    // moving parts
+    const e = clamp(s.c.pitch, -1, 1), a = clamp(s.c.roll, -1, 1), set = (k, x, y = 0, z = 0) => n[k]?.rotation.set(x, y, z), tail = this.id === 'yak130';
+    set('elevon_l', (tail ? 0 : -e * .25) + a * .3); set('elevon_r', (tail ? 0 : -e * .25) - a * .3); set('canard_l', (tail ? -1 : 1) * e * .22 - s.a * .35); set('canard_r', (tail ? -1 : 1) * e * .22 - s.a * .35); set('flap_l', s.flap * .6); set('flap_r', s.flap * .6); set('rudder', 0, s.c.yaw * .4);
+    n.gear.visible = s.gear > .02; n.gear.scale.y = Math.max(.05, s.gear); for (const f of this.jet.flames) { f.visible = s.ab > .05; f.scale.set(1, 1, s.ab * (1 + .05 * Math.sin(this.t * 90))); }
+    // camera
+    this.shake += (buffet(s) - this.shake) * Math.min(1, dt * 12); const k = Math.min(1, dt * 9), cam = this.camera; L.yaw += (L.ty - L.yaw) * k; L.pitch += (L.tp - L.pitch) * k; this.zoom += ((input?.zoom ? 1 : 0) - this.zoom) * Math.min(1, dt * 7);
+    const fast = this.mode === 'chase' ? 6 * clamp((s.V - 140) / 260, 0, 1) + 3 * s.ab : 0; this.kick = this.kick === null || this.still ? fast : this.kick + (fast - this.kick) * Math.min(1, dt * 1.5); const fov = (this.mode === 'chase' ? 52 + this.kick : 40) * (1 - this.zoom) + 20 * this.zoom;
+    if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); this.world.camera.fov = fov; this.world.camera.updateProjectionMatrix(); }
+    this[this.mode](s, dt, q); cam.updateMatrixWorld(); const W = this.world.camera; W.matrixWorld.multiplyMatrices(this.body, cam.matrixWorld); W.matrixWorld.decompose(W.position, W.quaternion, W.scale); W.updateMatrixWorld(); this.world.film.u(this.world.film.blur, { uFocus: REACH[this.id] * this.far + 5 }); this.world.film.mark(dt);
+    this.fx.update(s, dt, frame, s.p[1] - s.ground - (s.j.gearH - .12), s.ground);
+  }
+  /** Behind and a little above. The camera turns after the jet does, so you see it roll and pull before the world swings round. */
+  chase(s, dt, q) {
+    const cam = this.camera, L = this.look, nose = new THREE.Vector3(0, 0, -1).applyQuaternion(q), dir = (s.V > 25 ? new THREE.Vector3(...s.v).normalize() : nose.clone()).lerp(nose, .25).normalize(), N = (f, o) => (Math.sin(this.t * f + o) + Math.sin(this.t * f * 1.71 + o * 2.3)) * .5 * this.shake;
+    this.rollCam += (clamp(Math.cos(s.gam || 0) * s.phi, -2.2, 2.2) * .38 - this.rollCam) * (this.still ? 1 : 1 - Math.exp(-dt / .28));
+    const up = Math.abs(dir.y) > .96 ? new THREE.Vector3(0, 1, 0).applyQuaternion(q) : new THREE.Vector3(0, 1, 0), want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, up)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.rollCam));
+    if (this.still || this.cam.angleTo(want) > 1.6) this.cam.copy(want); else this.cam.slerp(want, 1 - Math.exp(-dt * 3.2));
+    const ax = s.acc ? s.acc[0] * dir.x + s.acc[1] * dir.y + s.acc[2] * dir.z : 0; this.push += (clamp(ax * .10, -1.6, 2.6) - this.push) * Math.min(1, dt * 2.2);                       // falls back a little when the burner lights
+    const d = REACH[this.id] * this.far + this.push, view = this.cam.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(L.pitch, L.yaw, 0, 'YXZ'))), p = new THREE.Vector3(0, d * .19, d).applyQuaternion(view), I = q.clone().invert(); p.y = Math.max(p.y, s.ground - s.p[1] + 1.4);
+    cam.position.copy(p).applyQuaternion(I); cam.quaternion.copy(I).multiply(view).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.075 + N(77, 3) * .0024 + s.ab * Math.sin(this.t * 61) * .0005, N(67, 4) * .0016, N(59, 5) * .002)));
+  }
+  /** A slow circle, for the start screen. shift moves the jet right by that many pixels, clear of the panel. */
+  circle(s, dt, q) {
+    const cam = this.camera, o = this.orbit, d = o.dist * (REACH[this.id] / REACH.j10c), hd = s.V > 5 ? Math.atan2(-s.v[0], -s.v[2]) : -s.hdg, I = q.clone().invert(), p = new THREE.Vector3(Math.sin(o.yaw + hd) * Math.cos(o.pitch), Math.sin(o.pitch), Math.cos(o.yaw + hd) * Math.cos(o.pitch)).multiplyScalar(d); p.y = Math.max(p.y, s.ground - s.p[1] + 1.2);
+    cam.position.copy(p).applyQuaternion(I); cam.up.set(0, 1, 0).applyQuaternion(I); cam.lookAt(0, .3, 0); cam.rotateY(Math.atan((this.shift * Math.tan((cam.fov * DEG) / 2)) / (innerHeight / 2)));
+  }
+  render() { this.r.render(this.scene, this.camera); }
+}
+function flame(r) {
+  const o = new THREE.Group(), part = (r0, r1, l, a, k) => { const g = new THREE.CylinderGeometry(r1, r0, l, 32, 20, true); g.rotateX(-Math.PI / 2); g.translate(0, 0, l / 2 - .25);
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uL: { value: l } }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nuniform float uL; varying float t; varying float e; void main() { t = clamp((position.z + .25) / uL, 0., 1.); vec4 p = modelViewMatrix * vec4(position, 1.); e = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p;\n#include <logdepthbuf_vertex>\n}', fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying float t; varying float e; void main() {\n#include <logdepthbuf_fragment>\nfloat d = .5 + .5 * cos(t * ${k.toFixed(1)}); vec3 c = mix(vec3(1., .40, .16), vec3(.62, .58, 1.), smoothstep(.30, .85, 1. - t)); gl_FragColor = vec4(c * pow(1. - t, 1.5) * (.35 + .65 * d) * pow(e, .8) * ${a.toFixed(2)}, 1.); }` })); m.frustumCulled = false; m.renderOrder = 9; o.add(m); };
+  part(r * .92, r * .22, 4.6, .13, 40); part(r * .55, r * .08, 3.4, .42, 27); const c = new THREE.Mesh(new THREE.CircleGeometry(r * .92, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, .82, .42), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); c.position.z = -.5; o.add(c); o.visible = false; return o;
+}
+// a plain sky for reflections: bright horizon, blue above, dull ground below
+function skyBall() {
+  const w = 64, h = 32, d = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = Math.sin(((y + .5) / h - .5) * Math.PI), c = e > 0 ? [1.5 * (1 - e) ** 2.2 + .62, 1.42 * (1 - e) ** 2.2 + .74, 1.22 * (1 - e) ** 2.2 + .90] : [.36, .42, .44]; d.set([...c, 1], 4 * (y * w + x)); }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}

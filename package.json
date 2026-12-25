@@ -1,0 +1,30 @@
+{
+  "name": "shongkhochil",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "node tools/check-flight.mjs",
+    "fly": "node tools/fly.mjs",
+    "shoot": "node tools/shoot.mjs handover/shots",
+    "waves": "python3 tools/water_waves.py public/sky",
+    "models": "python3 tools/blender/jets.py public/models"
+  },
+  "dependencies": {
+    "@fontsource/b612": "^5.0.0",
+    "@fontsource/b612-mono": "^5.0.0",
+    "@takram/three-atmosphere": "0.19.1",
+    "@takram/three-clouds": "0.7.6",
+    "@takram/three-geospatial": "0.9.1",
+    "3d-tiles-renderer": "0.5.5",
+    "postprocessing": "6.39.6",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^7.0.0"
+  }
+}

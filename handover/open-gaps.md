@@ -1,0 +1,21 @@
+# Open gaps
+
+Most important first.
+
+| Gap | What it means | What to do |
+|---|---|---|
+| **Speed on a real graphics card is unknown** | Everything was drawn on a machine without one | Milestone 1 |
+| **The J-10C paint is a guess** | Bangladesh signed for the J-10CE on 24 December 2026. The number is reported as 20 and none has been delivered. Grey, number 26101 and wing roundels are invented | Repaint in `tools/blender/livery.py` when the first photo appears |
+| **The ground is soft below about 1,000 m** | The free pictures stop at 9 m per pixel | Milestone 2 |
+| **The sun is placed for the picture** | It always stands 25° up in the west, whatever the date | Leave it, unless he asks for real time |
+| Yak-130 climbs and lifts off too well | 99 m/s against 65, 294 m against 550 | Published figures do not fit together. Leave it |
+| J-10C lift limit and approach speed | No source found. 26° and 13° are placeholders | Tune by feel |
+| Yak-130 squadron and base | Not confirmed, so the game names neither | |
+| Cox's Bazar runway | 2,070 m in the data, probably longer today | Check a current chart, change one line in `src/places.js` |
+| Landing off a runway | Allowed under 160 km/h with wheels down, on any ground, even a slope | Fine for now |
+| Map services | Free, no key, but no promise they stay up | Heights, pictures and the map each have a backup that works with Mapterhorn blocked. Try it: `BLOCK=tiles.mapterhorn.com npm run shoot everest` |
+| How it feels in the hand | Flown by script, never by a person | Fly it, then tune `src/view.js` and the roll and g numbers in `src/jet.js` |
+| Warm side of the open-sea views | The picture checker passes the mountains, take-off and landing. It wants more warmth in the seven that are mostly sea and sky | Judge by eye next to `handover/screens/`. Do not push the whole grade warmer: the clouds burn out |
+| Name | "Shongkhochil" is a working title | Change it in `index.html`, `src/ui.js` and `package.json` |
+
+`parked-cockpit.zip` holds the cockpit work from before the view changed: both cockpits, a head-up display and three working screens. Nothing in the game uses it.

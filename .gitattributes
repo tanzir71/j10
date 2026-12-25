@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.glb binary
+*.exr binary
+*.bin binary
+*.webp binary
+*.zip binary
