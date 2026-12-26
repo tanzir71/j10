@@ -192,8 +192,13 @@ export class World {
   heightAt(lat, lon) { return this.ground.sampleCartographicElevation(lat * D, lon * D); }
   get time() { return shared.uTime.value; }
   busy() { const s = this.tiles.stats; return s.downloading + s.parsing + (s.queued ?? 0); }
+  /** Which tiles to show is a walk through the whole tree. On Low (calm) every third frame is enough, unless the view turned half a degree or jumped: then at once, so no gap opens at the edge. */
+  due() {
+    const E = this.camera.matrixWorld.elements, w = (this.walk_ ??= { n: 0, e: new Float64Array(9) }), e = w.e, turn = Math.min(E[8] * e[0] + E[9] * e[1] + E[10] * e[2], E[4] * e[3] + E[5] * e[4] + E[6] * e[5]), gone = Math.hypot(E[12] - e[6], E[13] - e[7], E[14] - e[8]);
+    if (this.calm && this.open && ++w.n < 3 && turn > .99996 && gone < 60) return false; w.n = 0; e.set([E[8], E[9], E[10], E[4], E[5], E[6], E[12], E[13], E[14]]); return true;
+  }
   render(dt) {
-    shared.uTime.value += dt; this.tiles.update(); if (this.veil > 0) { const c = this.camera, e = c.projectionMatrix.elements, u = (k) => this.veil_.get(k).value; u('uP').set(e[0], e[5], e[8], e[9]); u('uUp').copy(c.position).normalize().transformDirection(c.matrixWorldInverse); u('uSun').copy(this.sun).transformDirection(c.matrixWorldInverse); this.veil_.get('uGrey').value = this.wet; }
+    shared.uTime.value += dt; if (this.due()) this.tiles.update(); if (this.veil > 0) { const c = this.camera, e = c.projectionMatrix.elements, u = (k) => this.veil_.get(k).value; u('uP').set(e[0], e[5], e[8], e[9]); u('uUp').copy(c.position).normalize().transformDirection(c.matrixWorldInverse); u('uSun').copy(this.sun).transformDirection(c.matrixWorldInverse); this.veil_.get('uGrey').value = this.wet; }
     this.composer.render(dt);
   }
 }

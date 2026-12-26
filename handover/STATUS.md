@@ -191,7 +191,7 @@ What could not be tested here:
 
 ### Speed
 
-The built-in Radeon was shared with a browser that held 95% of it, so a plain count there says nothing (22 to 25). Measured instead, on the first push of this milestone, with the same recorded ground for every build (nothing in the drawing changed after it):
+The built-in Radeon was shared with a browser that held 95% of it, so a plain count there says nothing (22 to 25). Measured instead, on the first push of this milestone, with the same recorded ground for every build. The two phone lines are from the last push, which made Low lighter:
 
 | | Result | Target |
 |---|---|---|
@@ -199,10 +199,11 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 | The same with live map servers, all eight starts | 58 to 60 | 60 |
 | Radeon 5600G, frames the browser did not disturb, Medium | 10 to 11.5 ms of graphics work, 95% under 13.7 | under 16.7 |
 | The milestone 1 build in the same test | 10.3 to 13 ms, 95% under 15.1 | |
-| Phone settings, processor 3 times slower | 45, 41 and 34 fps (north, Dhaka, Cox's Bazar) | 30 |
-| Phone settings, processor 4 times slower | 31, 29 and 24 | 30 |
+| Phone settings, processor 3 times slower | 53, 48 and 40 fps (north, Dhaka, Cox's Bazar). Before: 45, 41 and 34 | 30 |
+| Phone settings, processor 4 times slower | 36, 33 and 28. Before: 31, 29 and 24 | 30 |
 
-- The graphics work has not grown since milestone 1. The processor work has, by 1 to 3 ms a frame. It is spread over everything that is drawn, with no single part worth cutting, and a laptop has room for it.
+- The graphics work has not grown since milestone 1. The processor work has, by 1 to 3 ms a frame. It is spread over everything that is drawn, and a laptop has room for it. A phone has less, so three things were cut, about 4 ms a frame in the hardest test. On Low the ground is chosen every third frame, or at once when you turn. The wingman is no longer drawn into the shadow picture, where he never showed. Boats that have already passed their check and far airliners do less each frame.
+- Cox's Bazar is still just under 30 in the hardest test. What is left there is about 165 draw calls.
 - The two phone lines slow only the processor. The graphics came from the RTX 3060. At phone settings the Radeon needs 5 to 6 ms. A real phone also gets warm and slows down.
 - The Radeon figure is worked out, not counted. Its frames fall into two groups, about half near 11 ms and half near 27, where the browser cut in. Only those under 18 ms are used. A plain 60 fps count on it was last seen in milestone 2. `npm run perf` with other programs closed settles it.
 - To test on another graphics chip: `LUID=0,<number>` before `node tools/perf.mjs`. The numbers are in the registry under `HKLM\SOFTWARE\Microsoft\DirectX`.

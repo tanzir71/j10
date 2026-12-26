@@ -86,7 +86,8 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 
 - Where boats work is `WATERS` in `src/places.js`, the launch route is `MEGHNA`, the airline routes are `LINES`. Boats check the heights under their round first, so none sails over land.
 - A wake is drawn into both world pictures at once: a slope for the light, and foam. The sea shader reads it (`gWake` in `src/world.js`), so it takes the same sun and wind as the water around it.
-- The wingman flies in the jet's own scene, so he stays as sharp as you do.
+- The wingman flies in the jet's own scene, so he stays as sharp as you do. He is left out of the shadow picture, which only reaches 11 m round your jet.
+- An airliner more than 5 km away flies straight on for seven frames, then takes its true place again. The step is far below a pixel.
 
 **A new route is one entry** in `ROUTES` in `src/routes.js`: a start, a speed for each jet, and points with a height, a name and a line of text. Check each leg against the ground, because the line between two points can cross a hill.
 
@@ -124,6 +125,7 @@ White water appears only where a strong gust breaks a steep wave, and at the sho
 | Clouds, share of the world size | 50% | 55% | 100% |
 | Blur samples | 6 | 10 | 16 |
 | Ground in memory | 260 MB | 330 MB | 480 MB |
+| Which ground to show is worked out | Every third frame, or at once after half a degree of turn (`due()` in `src/world.js`) | Every frame | Every frame |
 
 Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times. `?fps` at the end of the address shows a frame counter in flight.
 
