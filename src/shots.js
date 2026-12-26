@@ -26,6 +26,7 @@ export const SHOTS = {
   liner: { start: 'north', jet: 'j10c', lat: 24.9, lon: 91.1, alt: 10800, hdg: 125, spd: 235 },
   above: { sky: 'rain', start: 'martins', jet: 'j10c', alt: 3500, hdg: 20 },
   map: { ui: 'map', start: 'dhaka', jet: 'j10c', focus: { lat: 16.6, lon: 91.2, zoom: 4.75 }, preset: 'havelock' },
+  routes: { ui: 'start', tab: 'routes', start: 'coxs', jet: 'yak130', circle: { yaw: -.95, pitch: .06, dist: 25 }, kind: 'air', lat: 21.6, lon: 91.9, alt: 500, hdg: 172, spd: 200 }, logbook: { ui: 'book', start: 'north', jet: 'j10c' }, replay: { ui: 'replay', start: 'martins', jet: 'j10c' },
   pause: { ui: 'pause', start: 'north', jet: 'j10c' }, controls: { ui: 'controls', start: 'north', jet: 'j10c' }, credits: { ui: 'credits', start: 'north', jet: 'j10c' },
   landing: { ui: 'landing', start: 'coxs', jet: 'yak130', rolled: 900 }, crash: { ui: 'crash', start: 'coxs', jet: 'yak130' }, loading: { ui: 'loading', start: 'coxs', jet: 'yak130' },
 };

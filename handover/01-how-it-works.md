@@ -19,6 +19,8 @@ Where the code and this page disagree, the code wins.
 | `src/planting.js` | Draws all of it, with sway, shadows and three levels of detail |
 | `src/life.js` | Boats with wakes, launches on the Meghna, egrets and kites |
 | `src/company.js` | The wingman, and airliners with their contrails |
+| `src/routes.js` | The six routes, as plain data, and the class that follows one |
+| `src/logbook.js`, `src/replay.js` | What you have flown, in local storage, and the last 30 seconds of it |
 | `src/noise.js` | One small 3D noise picture shared by the ground and the planting |
 | `src/sky.worker.js`, `src/warm.js` | Unpacks the sky and the waves, compiles shaders in the background |
 | `src/sources.js` | Where the ground comes from. Plain data, shared with the workers |
@@ -82,6 +84,8 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 - A wake is drawn into both world pictures at once: a slope for the light, and foam. The sea shader reads it (`gWake` in `src/world.js`), so it takes the same sun and wind as the water around it.
 - The wingman flies in the jet's own scene, so he stays as sharp as you do.
 
+**A new route is one entry** in `ROUTES` in `src/routes.js`: a start, a speed for each jet, and points with a height, a name and a line of text. Check each leg against the ground, because the line between two points can cross a hill.
+
 **A new place is one line** in `STARTS`: position, height, speed, heading, haze, wind. A new sight is one line in `SIGHTS`. A new runway is one line in `RUNWAYS`.
 
 ## Look
@@ -120,7 +124,7 @@ Figma has every screen as editable layers: https://www.figma.com/design/8cWaGfam
 
 `node tools/figma-export.mjs out.html handover/screens start,map` makes both again after a change: pictures, and one HTML file that Figma can import as layers.
 
-Pictures in `handover/screens/`: `start`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`. Each opens live at `?shot=` and its name.
+Pictures in `handover/screens/`: `start`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`. Each opens live at `?shot=` and its name.
 
 ## Models
 

@@ -87,6 +87,33 @@ Changed from the plan:
 
 Not checked: speed with nothing else running. Another project was busy on the same machine the whole time, so frame times could not be measured fairly.
 
+## Milestone 4: routes and a logbook. Done 26 December 2026
+
+**You can now** pick a route on the start screen, fly it, and see it in your logbook. Press `R` at any time to watch your last 30 seconds.
+
+| Route | J-10C | Yak-130 |
+|---|---|---|
+| Dhaka to the northern wall | 10 min | 12 min |
+| Everest circle | 10 | 10 |
+| Coast run | 11 | 11 |
+| Andaman islands | 11 | 11 |
+| Phang Nga at low level | 9 | 9 |
+| A full circuit at Cox's Bazar | 6 | 7 |
+
+The times are measured: a script flew all six in both jets to the end. Both circuits ended in a landing.
+
+- One mark at a time, with its distance and height, and a line about the place as it comes up. No score, no timer. Miss a mark and the next one takes over.
+- Logbook: flights, hours per jet, landings with sink rate, and which of the 18 sights you have seen. It stays in this browser. "Save as a file" gives a table that opens in Excel or Sheets.
+- Replay from the side, the tower or the ground. It is also offered after a landing and after a crash.
+
+Changed from the plan:
+
+- Five of the six routes start in the air. Only the circuit starts on the runway.
+- The first route starts north-west of Dhaka and ends where the snow comes into view. The whole way to the mountains takes longer than 12 minutes.
+- Near a runway the replay uses the real control tower. Anywhere else the camera stands beside the path you flew.
+- A flight counts after 20 seconds in the air.
+- On a gamepad, D-pad down opens the replay.
+
 ## Next
 
-Milestone 4, routes and a logbook.
+Milestone 5, sound that carries weight.
