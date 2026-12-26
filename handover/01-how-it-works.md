@@ -133,11 +133,24 @@ Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a rea
 
 | Key | Does |
 |---|---|
-| Shift | Power up. A tap is about 5%, holding it reaches full power in about a second. Held half a second longer it lights the burner |
-| X, also Ctrl or minus | Power down. Held at idle it opens the air brake, on the ground the wheel brakes |
-| Space | Air brake, wheel brakes |
+| Shift | Faster. Full power after about a quarter of a second, then the burner while you hold it |
+| X, also Ctrl or minus | Slower: idle and the air brake. On the ground the wheel brakes |
+| Space | The same as X in the air, wheel brakes on the ground |
+| Let go | The jet keeps the speed it has. A tap moves that speed by 5 knots. It never holds less than a safe speed (`floor` in `src/jet.js`) |
+
+On the runway and with the slider on a phone the power stays where you leave it. After a take-off the jet settles at about 250 knots by itself (J-10C).
 
 The bar beside the speed is the engine, its tick is what you ask for, the short part on top is the burner. The key names stand beside it until you have used them for a second and a half. Never name Ctrl on screen: Ctrl+W closes the tab.
+
+### Why it feels quick
+
+A real jet at 23,000 ft gains 4 knots a second, and the land 7 km below shows none of it. So the game exaggerates, on purpose:
+
+- `EAGER = 5` in `src/main.js`: what the throttle and the air brake do to the speed is made five times stronger, up to about 2.4 g, half of that with the wheels down and almost real on the runway. Level top speed, steady climb and steady turns stay as fitted, and `npm run check` flies the real jet (`eager = 1`).
+- `move()` in `src/main.js`: more than 1,200 m above the ground the land passes faster than it should, 1.3 times in a cruise, up to 2.8 near Mach 1.3. Low down it is true.
+- `surge` in `src/view.js`, -1 to 1, is the push you feel. It widens the view, lets the jet pull away, shakes the camera, streaks the edges (`uRush` in `src/film.js`, off with motion blur) and thickens the mist (`wispBox` in `src/effects.js`). Braking does the opposite.
+
+Keep the mist wide and faint. Thin and bright it looks like gunfire.
 
 ## Phone and touch
 

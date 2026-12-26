@@ -66,9 +66,12 @@ export class Jet {
   constructor(spec) {
     this.j = spec; this.p = [0, 1000, 0]; this.v = [0, 0, -150]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0];
     this.fuel = spec.fuel; this.core = 0.7; this.ab = 0; this.aRef = 0; this.aRate = 0; this.roll = 0; this.hold = null; this.gear = 0; this.flap = 0; this.air = 0; this.sink = 0;
-    this.c = { pitch: 0, roll: 0, yaw: 0, core: 0.7, ab: 0, brake: 0, air: 0, wind: [0, 0, 0] }; this.ground = -1e9; this.n = 1; this.ias = 0; this.a = 0; this.M = 0; this.V = 0; this.wow = false; this.qb = this.T = this.phi = this.gam = this.pit = this.hdg = this.be = 0;
+    this.eager = 1; this.ax = 0; this.drag = 0;            // eager: how many times harder than real it gains and loses speed. 1 is the real jet, the game uses EAGER
+    this.c = { pitch: 0, roll: 0, yaw: 0, core: 0.7, ab: 0, brake: 0, air: 0, wind: [0, 0, 0], speed: null }; this.ground = -1e9; this.n = 1; this.ias = 0; this.a = 0; this.M = 0; this.V = 0; this.wow = false; this.qb = this.T = this.phi = this.gam = this.pit = this.hdg = this.be = 0;
   }
   get mass() { return this.j.m0 + this.fuel; }
+  /** The slowest speed the game holds for you, m/s indicated. */
+  get floor() { return this.j.rotKt * KT * (1.25 - 0.25 * this.gear); }
   /** In the air: steady flight at height h (m), true speed V (m/s), heading, climb angle and bank in radians. */
   trim(h, V, heading = 0, gamma = 0, bank = 0) {
     const j = this.j, air = isa(h), M = V / air.a, qS = 0.5 * air.rho * V * V * j.S;
@@ -88,18 +91,23 @@ export class Jet {
     const a = V > 5 ? Math.atan2(-vb[1], -vb[2]) : 0, be = V > 5 ? Math.asin(clamp(vb[0] / V, -1, 1)) : 0, M = V / air.a;
     const qb = 0.5 * air.rho * V * V, qS = qb * j.S;
     // engine: first-order spool, slower from idle; the burner lights once the core is near full power
-    const dead = this.fuel <= 0, cc = dead ? 0 : c.core;
-    this.core += (cc - this.core) * Math.min(1, dt / (j.spool * (1 + 1.5 * (1 - this.core))));
-    this.ab += ((this.core > 0.95 && j.wet && !dead ? c.ab : 0) - this.ab) * Math.min(1, dt / j.abTime);
+    const dead = this.fuel <= 0, quick = this.eager > 1, kE = 1 + (this.eager - 1) * (this.wow ? 0.15 : 1 - 0.5 * this.gear), kias = Math.sqrt(air.rho / 1.225);
+    if (c.speed != null && !this.wow && !dead) {           // a set speed: just the thrust that keeps it, the burner only near Mach 1 and above
+      const need = this.drag + (W * va[1]) / V + (m * clamp((c.speed - V * kias) * 0.9, -8, 8)) / kE, lo = thrust(j, 0, 0, air, M), hi = thrust(j, 1, 0, air, M);
+      c.core = clamp((need - lo) / Math.max(hi - lo, 1), 0, 1); c.ab = j.wet && M > 0.93 && need > hi ? clamp((need - hi) / Math.max(thrust(j, 1, 1, air, M) - hi, 1), 0, 1) : 0;
+    }
+    const cc = dead ? 0 : c.core;
+    this.core += (cc - this.core) * Math.min(1, dt / (quick ? 0.2 : j.spool * (1 + 1.5 * (1 - this.core))));
+    this.ab += ((this.core > (quick ? 0.85 : 0.95) && j.wet && !dead ? c.ab : 0) - this.ab) * Math.min(1, dt / (quick ? 0.15 : j.abTime));
     const T = dead ? 0 : thrust(j, this.core, this.ab, air, M);
     this.fuel = Math.max(0, this.fuel - dt * (0.06 * (j.dry / 89170) + T * (j.burnDry + this.ab * (j.burnWet - j.burnDry))));
-    this.air += clamp(c.air - this.air, -1.2 * dt, 1.2 * dt);
+    { const r = (quick ? 4 : 1.2) * dt; this.air += clamp(c.air - this.air, -r, r); }
     const R = rot(this.q, [1, 0, 0]), U = rot(this.q, [0, 1, 0]), N = rot(this.q, [0, 0, -1]), vh = V > 5 ? mul(va, 1 / V) : N;
     let L = cross(R, vh); L = mul(L, 1 / Math.max(len(L), 1e-6)); const side = cross(vh, L);
     const cl = CL(j, a, M, this.flap), agl = Math.max(0.1, this.p[1] - this.ground), hb = agl / j.b;
     const k33 = 33 * hb * Math.sqrt(hb), ge = hb > 1.5 ? 1 : k33 / (1 + k33);        // ground effect on induced drag
     const cd = CD(j, a, cl, M, this.gear, this.air, this.flap) - (1 - ge) * interp(j.K, M) * cl * cl;
-    let F = add(add(add(mul(N, T), L, qS * cl), vh, -qS * cd), side, qS * j.CYb * be);
+    this.drag = qS * cd; let F = add(add(add(mul(N, T), L, qS * cl), vh, -qS * cd), side, qS * j.CYb * be);
     // wheels: one strut along world up, rolling and braking friction, tyres that resist sliding sideways
     const comp = this.gear > 0.99 ? Math.max(0, this.ground + j.gearH - this.p[1]) : 0, was = this.wow; this.wow = comp > 0;
     if (this.wow) {
@@ -108,7 +116,13 @@ export class Jet {
       F = add(F, [0, 1, 0], Nw); if (s > 0.05) F = add(F, vg, (-Nw * (0.02 + c.brake * j.muB) * Math.tanh(s / 0.2)) / s);
       const lat = dot(vg, [R[0], 0, R[2]]); F = add(F, [R[0], 0, R[2]], -Nw * 0.8 * Math.tanh(lat / 1.5));
     }
-    this.n = dot(F, U) / W; F[1] -= W; const acc = mul(F, 1 / m); this.acc = acc;
+    this.n = dot(F, U) / W; F[1] -= W; let acc = mul(F, 1 / m);
+    // the game's jet gains and loses speed faster than a real one. Only what the throttle and the air brake do is made stronger: level top speed, steady climb and steady turns come out as before
+    if (quick && V > 1) {
+      const c1 = Math.min(j.CLmax, W / Math.max(qS, 1)), a0 = (T - qS * (interp(j.CD0, M) + interp(j.K, M) * c1 * c1 + this.gear * j.CDgear + this.air * j.CDbrake + this.flap * (j.flapCD ?? 0))) / m, ax = dot(acc, vh), own = a0 > 0 ? clamp(ax, 0, a0) : clamp(ax, a0, 0);
+      acc = add(acc, vh, (24 * Math.tanh((kE * own) / 24) - own) * (own < 0 ? clamp((V * kias - this.floor) / 12, 0, 1) : 1));
+    }
+    this.acc = acc; this.ax = dot(acc, vh);
     // fly-by-wire: stick back asks for g, stick sideways asks for roll rate, a released stick holds the flight path
     const gam = Math.asin(clamp(vh[1], -1, 1)), phi = Math.atan2(-R[1], U[1]), cphi = Math.cos(phi);
     let n0 = Math.abs(phi) < Math.PI / 3 ? Math.cos(gam) / cphi : Math.cos(gam) * (Math.abs(phi) < Math.PI / 2 ? 2 * (Math.PI / 2 - Math.abs(phi)) / (Math.PI / 6) : cphi);

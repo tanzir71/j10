@@ -185,12 +185,14 @@ Found and fixed:
 
 After the first real flights:
 
-- **Shift, Ctrl and Space seemed dead.** They worked, but the default start never named the keys, and at 23,000 ft three seconds of full power added a few knots. Now the hint names them, a power bar with the key names stands beside the speed, and the speed shows its change per second. The camera falls back and closes in with the power. Holding Shift goes on into the afterburner, holding the slow key goes on into the air brake. The flight numbers are the same as before.
+- **Shift, Ctrl and Space seemed dead.** They worked, but the default start never named the keys, and at 23,000 ft three seconds of full power added a few knots. Now the hint names them, a power bar with the key names stands beside the speed, and the speed shows its change per second. The camera falls back and closes in with the power. Holding Shift goes on into the afterburner, holding the slow key goes on into the air brake.
+- **Speeding up still did not feel like anything.** The flight numbers were real, and that was the fault. Three seconds of Shift now add about 70 knots instead of 8, three seconds of X take about 70 off instead of nothing, and the picture shows it at once. Let go and the jet keeps its speed. What is exaggerated, and by how much, is in `01-how-it-works.md` under "Why it feels quick".
 - **Slowing down is now X.** Ctrl still works, but Ctrl+W, slow down with the nose going down, closes the browser tab. With Ctrl held in flight the browser now asks first.
 - **Choosing the Yak-130 left the J-10C on the start screen.** Its model waited behind 17 MB of sky files. It now comes right after the first jet, and the panel says so while it is on its way. Pressing Fly early waits for the right jet.
 - Esc did nothing on the pause screen after a slider was touched.
 - Your own strobe was still the large white ball. It is now like the wingman's.
 - **The ground took far too long to sharpen.** The terrain server thinks for one to two and a half seconds before it sends a small picture, and each wait held one of 16 places. A download now holds a place only while it is receiving, with 48 out at most, and ground you have left drops out of the line. With recorded tiles and the same waits: a cold start is sharp after 19 s instead of 41 to 44, a jump to Everest after 9 to 11 instead of 26. On a slow line nothing changes.
+- **Dark blue where land was missing.** With slow map servers a flight opens after 30 seconds even if some ground is still on its way, and the picture then looked through to the dark underside of the sky, right beside the runway at Dhaka. It now shows plain green land close by and mist far off until the real ground comes. Where ground is drawn, nothing changes.
 
 What could not be tested here:
 

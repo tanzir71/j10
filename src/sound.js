@@ -39,14 +39,14 @@ export class Sound {
     const fan = (.010 + .012 * x) * ease(.75, -.8, h.tail) + .0025; this.fan.forEach((f, i) => { set(f.o.frequency, V.fan * (.42 + .58 * x) * (i ? 1.51 : 1) * h.pitch); set(f.g.gain, fan * (i ? .5 : 1)); });
     // air over the skin: loudness goes with the square of the speed
     const air = still ? 0 : Math.min(2.6, fast) * (s.M > .94 && s.M < 1 ? 1.4 : 1 - .5 * ease(1, 1.08, s.M)) * (1 + .9 * clamp((s.a * 57.3 - 11) / 12, 0, 1) + .5 * s.air + .35 * s.gear + .2 * s.flap);
-    set(this.rush.g.gain, .11 * air); set(this.rush.k.frequency, Math.min(5200, 380 + 9 * s.ias)); set(this.hiss.g.gain, .05 * Math.max(0, air - .25)); set(this.breeze.g.gain, .035 * Math.min(2, (wind / 7) ** 2) * (still ? 1 : 1 - ease(20, 60, s.V)));
+    const gust = still ? 0 : clamp((s.ax ?? 0) / 15, -1, 1); set(this.rush.g.gain, .11 * air + .10 * Math.abs(gust) * Math.min(1.4, fast + .3)); set(this.rush.k.frequency, Math.min(5200, 380 + 9 * s.ias)); set(this.hiss.g.gain, .05 * Math.max(0, air - .25)); set(this.breeze.g.gain, .035 * Math.min(2, (wind / 7) ** 2) * (still ? 1 : 1 - ease(20, 60, s.V)));
     set(this.shake.g.gain, still ? 0 : 1.7 * b); set(this.shake.s.playbackRate, .8 + .5 * b); set(this.rattle.g.gain, still ? 0 : .5 * b * b);
     const roll = s.wow && !still ? clamp(s.V / 70, 0, 1.1) : 0; set(this.tyre.g.gain, 1.0 * roll); set(this.tyre.s.playbackRate, .5 + 1.1 * roll); set(this.hum.g.gain, .055 * roll * roll);
     L.rain?.forEach((l) => { set(l.g.gain, wet * (still ? .4 : .26 + .5 * clamp(s.V / 190, 0, 1))); set(l.s.playbackRate, still ? 1 : 1 + .28 * clamp(s.V / 220, 0, 1)); });
     set(this.beep.g.gain, !still && s.a > s.j.aLim - .035 && Math.floor(t * 6) % 2 ? .05 : 0, .01);
     // things that happen once
-    const w = this.was; if (w && !still) { const sat = (g) => g === 0 || g === 1; if (sat(w.gear) && !sat(s.gear)) this.once(this.gearB, .55); if (!sat(w.gear) && sat(s.gear)) this.thump(.45); if (s.wow && !w.wow) this.touch(Math.max(.5, -w.up)); if (w.ab < .12 && s.ab >= .12) this.thump(.7, 62, 24, .5); if (w.M < 1 && s.M >= 1) this.thump(.5, 48, 22, .6); set(this.motor.g.gain, Math.abs(s.flap - w.flap) > 1e-5 ? .05 : 0, .05); } else set(this.motor.g.gain, 0);
-    if (h.jump && h.M > 1) { this.thump(Math.min(1.1, 2.6 * near), 58, 20, .55); this.thump(Math.min(1.1, 2.4 * near), 52, 18, .7, .11); } this.was = { gear: s.gear, ab: s.ab, M: s.M, flap: s.flap, wow: s.wow, up: s.v?.[1] ?? 0 };
+    const w = this.was; if (w && !still) { const sat = (g) => g === 0 || g === 1; if (sat(w.gear) && !sat(s.gear)) this.once(this.gearB, .55); if (!sat(w.gear) && sat(s.gear)) this.thump(.45); if (s.wow && !w.wow) this.touch(Math.max(.5, -w.up)); if (w.ab < .12 && s.ab >= .12) this.thump(.8, 62, 24, .5); if (w.air < .15 && s.air >= .15 && !s.wow) this.thump(.4, 74, 34, .28); if (w.M < 1 && s.M >= 1) this.thump(.5, 48, 22, .6); set(this.motor.g.gain, Math.abs(s.flap - w.flap) > 1e-5 ? .05 : 0, .05); } else set(this.motor.g.gain, 0);
+    if (h.jump && h.M > 1) { this.thump(Math.min(1.1, 2.6 * near), 58, 20, .55); this.thump(Math.min(1.1, 2.4 * near), 52, 18, .7, .11); } this.was = { gear: s.gear, air: s.air, ab: s.ab, M: s.M, flap: s.flap, wow: s.wow, up: s.v?.[1] ?? 0 };
   }
   /** What reaches your ears now. Beside the jet that is what it does now. From the ground it is what it did when the sound left it, so a far jet is heard late, high as it comes and low as it goes, and a supersonic one not at all until it has passed. */
   hear(s, ear, t) {

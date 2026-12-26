@@ -11,6 +11,6 @@ npm install
 npm run dev
 ```
 
-**W A S D** to fly, **Shift** to speed up, **X** to slow down, drag to look around the jet, **Esc** for everything else.
+**W A S D** to fly, **Shift** to speed up, **X** to slow down, let go to keep the speed, drag to look around the jet, **Esc** for everything else.
 
-The J-10CE was signed for on 24 December 2026 and none has been delivered, so its paint is a guess. The flight models are fitted to published performance and are not exact. Data sources and licences are on the Credits screen and in [handover/credits.md](handover/credits.md).
+The J-10CE was signed for on 24 December 2026 and none has been delivered, so its paint is a guess. The flight models are fitted to published performance and are not exact. Two things are made stronger on purpose: the jets gain and lose speed about five times harder than real ones, and high up the land passes faster than it should. Data sources and licences are on the Credits screen and in [handover/credits.md](handover/credits.md).

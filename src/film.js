@@ -7,17 +7,17 @@ const U = (o) => new Map(Object.entries(o).map(([k, v]) => [k, new THREE.Uniform
 /** Motion blur for a full 1/60 s shutter, and a lens focused on the jet. The jet is drawn after this, so it is always sharp and never smears into the ground. */
 class Blur extends Effect {
   constructor(camera) {
-    super('Blur', `uniform mat4 uPrev; uniform vec4 uP; uniform float uFar; uniform float uShut; uniform float uFarPx; uniform float uNearPx; uniform float uFocus; uniform float uBack; uniform float uN; uniform float uTurn; uniform vec3 uSunAt;
+    super('Blur', `uniform mat4 uPrev; uniform vec4 uP; uniform float uFar; uniform float uShut; uniform float uFarPx; uniform float uNearPx; uniform float uFocus; uniform float uBack; uniform float uN; uniform float uTurn; uniform vec3 uSunAt; uniform vec3 uRush;
       vec3 safe(vec3 a) { float s = a.r + a.g + a.b; return (s >= 0. && s < 1e5) ? min(a, vec3(1.6)) : vec3(.02); }                       // one broken pixel would otherwise grow into a disc
       void mainImage(const in vec4 c, const in vec2 uv, const in float depth, out vec4 o) {
         float w = exp2(depth * log2(uFar + 1.)) - 1.; vec2 n = uv * 2. - 1.; vec3 v = vec3((n.x + uP.z) * w / uP.x, (n.y + uP.w) * w / uP.y, -w); float d = length(v);
-        vec4 q = uPrev * vec4(v, 1.); vec2 m = q.w > .1 ? (uv - (q.xy / q.w * .5 + .5)) * uShut : vec2(0.); float l = length(m); m *= min(1., .075 / max(l, 1e-5)); l = length(m * resolution);
+        vec4 q = uPrev * vec4(v, 1.); vec2 m = q.w > .1 ? (uv - (q.xy / q.w * .5 + .5)) * uShut  : vec2(0.); m += (uv - uRush.xy) * uRush.z * smoothstep(.06, .5, length((uv - uRush.xy) * vec2(1., resolution.y / resolution.x))); float l = length(m); m *= min(1., .075 / max(l, 1e-5)); l = length(m * resolution);
         float k = resolution.y / 1080., r = (smoothstep(uFocus + 4., uFocus * 4. + 46., d) * uFarPx * mix(1., .34, smoothstep(5000., 40000., d) * (1. - uBack)) + (1. - smoothstep(uFocus * .35, uFocus, d)) * uNearPx) * k;     // peaks and islands stay readable, the ground rushing below goes soft
         vec3 shaft = vec3(0.); if (uSunAt.z > 0.) { vec2 st = (uSunAt.xy - uv) * .075, p = uv; float w_ = 1.; for (int i = 0; i < 10; i++) { p += st; vec3 x = min(texture2D(inputBuffer, clamp(p, .002, .998)).rgb, vec3(.5)); shaft += x * smoothstep(.09, .20, dot(x, vec3(.3, .6, .1))) * w_; w_ *= .90; } vec2 a_ = (uSunAt.xy - uv) * vec2(resolution.x / resolution.y, 1.); shaft *= .06 * uSunAt.z * exp(-dot(a_, a_) * 2.2) * vec3(1., .88, .66); }       // beams between clouds and hills, when the sun is near the picture
         if (l < .6 && r < .35) { o = vec4(c.rgb + shaft, c.a); return; } float take = clamp(4. + l + r * 2., 5., uN);        // a short smear needs few looks
         vec3 h_ = fract(vec3(gl_FragCoord.xyx) * .1031 + uTurn * .0713); h_ += dot(h_, h_.yzx + 33.33); float j = fract((h_.x + h_.y) * h_.z) * .8 + .1; vec3 s = safe(c.rgb); float t = 1.;
         for (int i = 0; i < 16; i++) { if (float(i) >= take) break; float f = (float(i) + j) / take, a = float(i) * 2.39996 + j * 6.28; vec2 z = clamp(uv + vec2(cos(a), sin(a)) * sqrt(f) * r * texelSize + m * (f - .5), vec2(.001), vec2(.999)); vec3 x = safe(texture2D(inputBuffer, z).rgb); float g = 1. + r * .35 * smoothstep(.10, .30, dot(x, vec3(.3, .6, .1))); s += x * g; t += g; }     // bright points open into discs
-        o = vec4(s / t + shaft, c.a); }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, uniforms: U({ uN: 10, uPrev: new THREE.Matrix4(), uP: new THREE.Vector4(), uFar: camera.far, uShut: 0, uFarPx: 1, uNearPx: 2, uFocus: 24, uBack: 0, uTurn: 0, uSunAt: new THREE.Vector3() }) });
+        o = vec4(s / t + shaft, c.a); }`, { attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION, uniforms: U({ uN: 10, uPrev: new THREE.Matrix4(), uP: new THREE.Vector4(), uFar: camera.far, uShut: 0, uFarPx: 1, uNearPx: 2, uFocus: 24, uBack: 0, uTurn: 0, uSunAt: new THREE.Vector3(), uRush: new THREE.Vector3(.5, .5, 0) }) });
   }
   set samples(n) { this.uniforms.get('uN').value = Math.min(16, n); }
 }
