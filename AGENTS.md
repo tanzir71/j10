@@ -1,4 +1,4 @@
-# Shongkhochil: rules for Codex
+# Kite: rules for Codex
 
 A third-person jet flying game over the real Earth. It runs today. Improve it, never restart it. Read `handover/02-milestones.md` first, then `handover/01-how-it-works.md`.
 

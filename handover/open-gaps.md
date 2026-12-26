@@ -20,6 +20,5 @@ Most important first.
 | How it feels in the hand | Flown by script, never by a person | Fly it, then tune `src/view.js` and the roll and g numbers in `src/jet.js` |
 | How it sounds | Measured, never heard. The engines are an F-16 and an F/A-18F | Listen on good headphones, then tune the numbers in `mix` in `src/sound.js` |
 | Warm side of the open-sea views | The picture checker passes the mountains, take-off and landing. It wants more warmth in the seven that are mostly sea and sky | Judge by eye next to `handover/screens/`. Do not push the whole grade warmer: the clouds burn out |
-| Name | "Shongkhochil" is a working title | Change it in `index.html`, `src/ui.js` and `package.json` |
 
 `parked-cockpit.zip` holds the cockpit work from before the view changed: both cockpits, a head-up display and three working screens. Nothing in the game uses it.

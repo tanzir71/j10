@@ -223,6 +223,13 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 - To test on another graphics chip: `LUID=0,<number>` before `node tools/perf.mjs`. The numbers are in the registry under `HKLM\SOFTWARE\Microsoft\DirectX`.
 - New: `?fps` at the end of the address shows a frame counter. Nobody sees it otherwise.
 
+## The name and the icon. 26 December 2026
+
+- The game is called **Kite**. The working title, Shongkhochil, was hard to say and spell. It is the same bird: the loading screen still says শঙ্খচিল, the kite that follows the rivers. The link stays `/j10/`.
+- Settings and the logbook are still saved in the browser under the old name (`shongkhochil`, `shongkhochil-log`). Renaming those keys would wipe what players have saved.
+- The Credits screen now starts with "Made by tanziro.com". Before, only the faint link in the corner said so.
+- The icon is the game's own J-10C seen from above, cream on sea blue, with the body and canards a little fuller so it reads at 16 pixels. `public/favicon.svg` is the source. `favicon.ico` (16, 32, 48) and `apple-touch-icon.png` (180, square, for a phone's home screen) are drawn from it.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.

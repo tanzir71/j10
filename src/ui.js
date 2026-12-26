@@ -23,7 +23,7 @@ export class Ui {
   trouble(key) { const e = document.querySelector('.trouble'), t = TROUBLE[key]; e.hidden = !t; if (t) e.innerHTML = `<p>${t[0]}</p><p class="dim">${t[1]}</p>`; }
   /** Something that ends the game: only loading the page again helps. */
   broken({ title, text }) { return el(`<div class="black"><h1>${title}</h1><p class="dim">${text}</p><footer><button class="go" data-do="reload">Load again</button></footer></div>`); }
-  loading() { return el(`<div class="load"><div><h1>Shongkhochil</h1><p class="meta">শঙ্খচিল, the kite that follows the rivers</p><div class="bar"><i style="width:6%"></i></div><p class="dim">Laying out the ground</p></div></div>`); }
+  loading() { return el(`<div class="load"><div><h1>Kite</h1><p class="meta">শঙ্খচিল, the kite that follows the rivers</p><div class="bar"><i style="width:6%"></i></div><p class="dim">Laying out the ground</p></div></div>`); }
   progress(f, t) { const b = this.root.querySelector('.load .bar i'); if (b) { b.style.width = `${Math.round(f * 100)}%`; if (t) b.closest('.load').querySelector('.dim').textContent = t; } }
 
   /** The jet you chose is still on its way. Say so, because the picture shows the other one until then. */
@@ -31,7 +31,7 @@ export class Ui {
 
   start({ jet, start, sky, tab, route }) {
     const list = tab === 'routes' ? ROUTES.map((q) => ({ ...q, do: 'follow', on: q.id === route, time: minutesOf(q, jet) })) : STARTS.map((q) => ({ ...q, do: 'pick', on: q.id === start })), note = jet === 'j10c' ? 'J-10CE signed for on 24 December 2026, none delivered yet. This paint is a guess.' : 'In service with the Bangladesh Air Force since 2015. Paint copied from photos.';
-    return [el(`<div class="start"><div class="in"><h1>Shongkhochil</h1><p class="meta">Free flight, Himalaya to the Sunda Strait</p>
+    return [el(`<div class="start"><div class="in"><h1>Kite</h1><p class="meta">Free flight, Himalaya to the Sunda Strait</p>
       <div class="jets">${seg('jet', [['j10c', 'J-10C'], ['yak130', 'Yak-130']], jet)}<p class="dim">${note}</p></div>
       ${seg('tab', [['free', 'Free flight'], ['routes', 'Routes']], tab)}
       <ul>${list.map((q) => `<li><button data-do="${q.do}" data-v="${q.id}" class="${q.on ? 'on' : ''}"><span>${q.name}${q.time ? `<b class="meta">${q.time} min</b>` : ''}</span><span class="meta">${q.where}</span></button></li>`).join('')}</ul>
@@ -64,6 +64,7 @@ export class Ui {
   /** The licences ask for these words. Keep them reachable from the start and pause screens. */
   credits({ back }) {
     const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`, rows = [
+      ['Made by', a('https://tanziro.com', 'tanziro.com')],
       ['Ground', `${a('https://mapterhorn.com', 'Mapterhorn')}. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.`],
       ['Pictures from space', `Contains modified Copernicus Sentinel data. Distant ground from NASA Blue Marble. Bangladesh: ${a('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), ${a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}, colours changed.`],
       ['Backup heights', 'Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.'], ['Runways and peaks', 'OurAirports and Natural Earth, public domain.'], ['Sky and clouds', 'three-atmosphere and three-clouds by takram.'], ['Sound', `Recordings in the public domain (CC0): ${a('https://freesound.org/s/322178/', 'F-16 idle')} by ikbenraar, ${a('https://freesound.org/s/162445/', 'F/A-18F')} by qubodup from a US Navy film, ${a('https://freesound.org/s/874299/', 'rain')} by gyzhor, ${a('https://freesound.org/s/425273/', 'landing gear')} by 77Pacer. No recording of a J-10C or a Yak-130 is used.`], ['Built with', `three.js, 3DTilesRenderer, postprocessing. Typeface B612. ${a('./licences.txt', 'All licences in full')}.`]];

@@ -17,6 +17,7 @@ import { PHONE, Thumbs } from './touch.js';
 import { net } from './net.js';
 
 const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), shot = SHOTS[q.get('shot')] ?? null, STEP = 1 / 120;
+// saved under the game's first name, so nobody loses settings or a logbook to the new one
 const saved = (() => { try { return JSON.parse(localStorage.getItem('shongkhochil') || '{}'); } catch { return {}; } })();
 const opt = { jet: 'j10c', start: 'north', tab: 'free', route: ROUTES[0].id, sky: 'fair', detail: 'medium', motion: 1, lens: 1, drops: 1, grain: 1, clear: .62, far: 1, sway: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, wing: 1, vol: .7, units: 'kt', mouse: 'look', soft: 1, ...(shot ? { jet: shot.jet, start: shot.start, clear: STARTS.find((x) => x.id === shot.start).clear, sky: shot.sky ?? 'fair' } : saved) };
 const save = () => { if (!shot) try { localStorage.setItem('shongkhochil', JSON.stringify(opt)); } catch { /* storage is off: play on */ } };
@@ -56,7 +57,7 @@ const act = {
   pause() { mode = 'pause'; input.live = false; thumbs.release(); ui.show('pause', { opt }); }, resume() { mode = 'fly'; input.live = true; ui.show('flight'); }, back() { mode === 'pause' ? act.pause() : act.leave(1); },
   async again() { ui.show('loading'); mode = 'loading'; log.end(); await begin(); act.fly(); }, async leave(keep) { mode = 'start'; if (keep !== 1) log.end(); input.live = false; view.mode = 'circle'; ui.show('start', opt); if (keep !== 1) await begin(); },
   controls() { ui.show('controls', { back: 'back' }); }, credits() { ui.show('credits', { back: 'back' }); }, map() { if (mode === 'fly') mode = 'pause'; input.live = false; ui.show('map', { at, hdg: s.hdg, nav, back: mode === 'start' ? 'back' : 'resume', trail, follow, r: mode === 'start' ? theRoute() : null }); },
-  book() { ui.show('book', { b: log.b, sum: log.totals(), back: 'back' }); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(log.file()); a.download = 'shongkhochil-logbook.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
+  book() { ui.show('book', { b: log.b, sum: log.totals(), back: 'back' }); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(log.file()); a.download = 'kite-logbook.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
   /** Swap the live jet for a copy that is moved by the film. live() puts everything back as it was. */
   replay() {
     if (mode === 'replay') return; if (film.length < 3) return ui.hint('Fly a little first. Then there is something to watch', 4000); back = { s, at, agl, nav, mode, look: { ...input.look } }; s = new Jet(s.j); mode = 'replay'; input.live = false; filmT = 0; standKey = ''; view.mode = 'stand'; view.post = { f: 0, d: 30 }; view.wing.reset(back.agl > 60); hud.clear(); ui.show('replay', { kind: stand });

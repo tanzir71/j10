@@ -1,6 +1,6 @@
 # Credits and licences
 
-The Credits screen in `src/ui.js` shows the lines marked **required**. Keep the wording.
+The Credits screen in `src/ui.js` shows the lines marked **required**. Keep the wording. Its first line says who made the game: tanziro.com.
 
 | What | Line | Licence |
 |---|---|---|
