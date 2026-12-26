@@ -155,6 +155,37 @@ Changed from the plan:
 
 **No real phone has been tried.** All of this was checked in Chrome on this computer, set to behave like a phone. With the processor slowed 2.5 times, the middle frame took 17 to 33 ms, so expect somewhere between 30 and 60 frames a second on a mid-range phone, if its graphics chip keeps up. That part cannot be tested here.
 
+## Milestone 7: test everything. Done 26 December 2026
+
+**You can now** trust it: every start, both jets, both skies and every screen were flown or opened, and what was wrong is fixed. Nine of the ten checks pass. The tenth, frames a second, could not be measured fairly today.
+
+Checked on this computer in Chrome:
+
+- The flight numbers match the table in `01-how-it-works.md`.
+- Take-off, a hard turn, three landings in moving wind, the sea and a map jump, all by script, no error.
+- Eight starts × two jets × two skies: 32 flights, no failed tile, no black dots, white patches or holes. Pure white is 0.0% in every afternoon picture.
+- 22 minutes of flying: ground between 239 and 332 MB with the limit at 330, script memory 202 to 271 MB, nothing kept growing. The loading order changed after that flight, so the final build flew seven more minutes: 331 to 333 MB, script memory 254 to 271 MB.
+- The thumb controls and every screen again, at 640 x 360 and 844 x 390.
+- Mapterhorn blocked: the mountains come from the backup, in the same shape with slightly different snow.
+- No key or login anywhere. The only addresses are the map servers, the sound pages and tanziro.com.
+
+Found and fixed:
+
+- **On a slow line the Earth stayed blank far too long.** The tile library asks last for tiles you are not looking at, but needs them before it can sharpen anything. Now coarse tiles come first and only 16 jobs run at once. Measured at the northern wall with recorded tiles at 0.6 MB/s: first ground after 8 s instead of 14, a proper view after 24 s instead of 43. A fast line is a little quicker too.
+- **A download that went silent left one patch blurred for good.** It is now dropped after 15 s and asked again.
+- **Without a network the page showed an empty Earth and said nothing.** Now it says what is wrong in plain words and carries on by itself when the line is back. The same for dead map servers, a slow line, and a browser without 3D graphics.
+- **Rain hid the ground right below you**, and four starts in rain began inside the cloud with nothing to see. The haze now grows with distance and those starts begin at 520 m.
+- In rain the jet threw a hard sun shadow on the runway. Now there is only a faint dark patch under the wheels.
+- The wingman's strobe was a large white ball beside the fin. It is smaller and sits on the fin.
+- Credits link to the full text of every software licence (`public/licences.txt`), which those licences ask for.
+- The test pilot in `npm run fly` could not correct its height and once landed short in a frozen gust, while the script still ended as if all was well. It now follows the slope, and a wrong result ends with an error.
+
+What could not be tested here:
+
+- **Speed today.** Another program held 60 to 98% of the graphics chip during the test, so the game got 22 to 25 frames a second. The milestone 1 build, which held 58 to 60 on the same chip when it was free, got 23 to 25 in the same minutes. So nothing is slower than it was then, but 60 is not proven for the final build. Measure again with `npm run perf` when nothing else is running.
+- A real phone, another laptop, Firefox and Safari.
+- How it sounds and how it feels in the hand. Both need a person.
+
 ## Next
 
-Milestone 7, test everything.
+All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The first three need a person: open the link on a phone, listen on headphones, and fly it.

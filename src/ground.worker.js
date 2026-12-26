@@ -6,24 +6,31 @@ import { D, DELTA, EARTH, SOURCES, fill, latOf, lonOf, smooth, tileOf } from './
 
 const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, live = new Map();
 const canvas = (w, h) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })]; };
-const bitmap = async (r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return createImageBitmap(await r.blob(), RAW); };
-const get = (url, signal) => fetch(url, { signal }).then(bitmap);
+const down = (s) => s >= 500 || s === 429, gone = (e) => e instanceof TypeError || down(e.status), nobody = () => Object.assign(new Error('no server answers'), { lost: true });      // a missing picture is an answer, a dead line is not
+/** A download with a limit on silence, not on slowness. After 15 s without one byte the line is dropped and asked again, once. */
+async function load(url, signal, again = true) {
+  if (signal?.aborted) throw new DOMException('stopped', 'AbortError'); const c = new AbortController(), stop = () => c.abort(); let t = 0; const beat = () => { clearTimeout(t); t = setTimeout(() => c.abort(new TypeError('silent')), 15e3); };
+  signal?.addEventListener('abort', stop, { once: true }); beat();
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) return { ok: false, status: r.status }; const parts = [], q = r.body.getReader(); for (;;) { const { done, value } = await q.read(); if (done) break; beat(); parts.push(value); } return { ok: true, status: r.status, blob: new Blob(parts, { type: r.headers.get('content-type') ?? '' }) }; }
+  catch (e) { if (again && e.message === 'silent') return load(url, signal, false); throw e; } finally { clearTimeout(t); signal?.removeEventListener('abort', stop); }
+}
+const get = async (url, signal) => { const r = await load(url, signal); if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status }); return createImageBitmap(r.blob, RAW); };
 
 // ---- pictures: Mapterhorn everywhere, blended into a hand-graded 2016 mosaic over Bangladesh
 const GRADE = [[24, 168, 176], [40, 164, 184], [38, 158, 164]].map(([lo, hi, top]) => Uint8Array.from({ length: 256 }, (_, v) => 10 + top * Math.min(1, Math.max(0, (v - lo) / (hi - lo))) ** .95));   // takes the blue haze out
 const inDelta = (x, y, z) => z >= 6 && z <= 13 && lonOf(x + 1, z) > DELTA.w && lonOf(x, z) < DELTA.e && latOf(y, z) > DELTA.s && latOf(y + 1, z) < DELTA.n;
 /** Four 256 pixel tiles of the 2016 mosaic make one of ours. */
 async function mosaic(g, x, y, z, signal, strict) {
-  await Promise.all([0, 1, 2, 3].map(async (i) => { const m = await get(fill(SOURCES.delta, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (strict || e.name === 'AbortError') throw e; return null; }); if (!m) return; g.drawImage(m, (i & 1) * 256, (i >> 1) * 256, 256, 256); m.close(); }));
+  let dead = 0; await Promise.all([0, 1, 2, 3].map(async (i) => { const m = await get(fill(SOURCES.delta, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (strict || e.name === 'AbortError') throw e; if (gone(e)) dead++; return null; }); if (!m) return; g.drawImage(m, (i & 1) * 256, (i >> 1) * 256, 256, 256); m.close(); })); return dead < 4;
 }
 /** The picture for one tile as a 512 canvas. Mapterhorn down: the 2016 mosaic everywhere. Coarser snow, but never a blank Earth. */
 export async function picture(x, y, z, signal) {
   const n = 512, [c, g] = canvas(n, n), url = fill(SOURCES.image.url, z, x, y), stop = (e) => { if (e.name === 'AbortError' || signal?.aborted) throw e; };
-  let other = null, ok = true; const both = inDelta(x, y, z), only = both && lonOf(x, z) > DELTA.w + DELTA.soft && lonOf(x + 1, z) < DELTA.e - DELTA.soft && latOf(y + 1, z) > DELTA.s + DELTA.soft && latOf(y, z) < DELTA.n - DELTA.soft;     // deep inside the mosaic the first picture would never show
+  let other = null, ok = true, dead = false; const both = inDelta(x, y, z), only = both && lonOf(x, z) > DELTA.w + DELTA.soft && lonOf(x + 1, z) < DELTA.e - DELTA.soft && latOf(y + 1, z) > DELTA.s + DELTA.soft && latOf(y, z) < DELTA.n - DELTA.soft;     // deep inside the mosaic the first picture would never show
   if (only) { try { await mosaic(g, x, y, z, signal, true); const A = g.getImageData(0, 0, n, n), a = A.data; for (let k = 0; k < a.length; k += 4) for (let q = 0; q < 3; q++) a[k + q] = GRADE[q][a[k + q]]; g.putImageData(A, 0, 0); return [c, g]; } catch (e) { stop(e); } }
-  const jobs = [get(url, signal).then((b) => { g.drawImage(b, 0, 0, n, n); b.close(); }).catch((e) => { stop(e); ok = false; })];
+  const jobs = [get(url, signal).then((b) => { g.drawImage(b, 0, 0, n, n); b.close(); }).catch((e) => { stop(e); ok = false; dead = gone(e); })];
   if (both) { const [, g2] = canvas(n, n); jobs.push(mosaic(g2, x, y, z, signal, true).then(() => { other = g2; }).catch(stop)); }
-  await Promise.all(jobs); if (!ok) { g.fillStyle = '#5b6b4a'; g.fillRect(0, 0, n, n); if (!other) { await mosaic(g, x, y, z, signal, false); return [c, g]; } }
+  await Promise.all(jobs); if (!ok) { g.fillStyle = '#5b6b4a'; g.fillRect(0, 0, n, n); if (!other) { if (!await mosaic(g, x, y, z, signal, false) && dead) throw nobody(); return [c, g]; } }
   if (!other) return [c, g];
   const A = g.getImageData(0, 0, n, n), a = A.data, b = other.getImageData(0, 0, n, n).data, fx = new Float32Array(n);
   for (let i = 0; i < n; i++) { const lon = lonOf(x + i / n, z); fx[i] = smooth(DELTA.w, DELTA.w + DELTA.soft, lon) * (1 - smooth(DELTA.e - DELTA.soft, DELTA.e, lon)); }
@@ -37,10 +44,11 @@ export async function picture(x, y, z, signal) {
 // ---- heights: one grid of metres per tile, south row first, with a spare row and column round it that neighbours fill in
 /** Raw metres, north row first, 512 x 512. Open sea has no tile: null. Mapterhorn down: four AWS tiles make one of ours, sea floor lifted to zero. */
 export async function heights(x, y, z, signal) {
-  const n = 512; let r = null, sea = false; try { r = await fetch(fill(SOURCES.height.url, z, x, y), { signal }); if (r.status === 404) sea = true; } catch (e) { if (e.name === 'AbortError' || signal?.aborted) throw e; }
+  const n = 512; let r = null, sea = false, dead = 0; try { r = await load(fill(SOURCES.height.url, z, x, y), signal); if (r.status === 404) sea = true; } catch (e) { if (e.name === 'AbortError' || signal?.aborted) throw e; }
   if (sea) return null; const [, g] = canvas(n, n); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, n, n);
-  if (r?.ok) { const b = await createImageBitmap(await r.blob(), RAW); g.drawImage(b, 0, 0); b.close(); }
-  else await Promise.all([0, 1, 2, 3].map(async (i) => { const b = await get(fill(SOURCES.heightBackup.url, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (e.name === 'AbortError') throw e; return null; }); if (!b) return; g.drawImage(b, (i & 1) * 256, (i >> 1) * 256, 256, 256); b.close(); }));
+  if (r?.ok) { const b = await createImageBitmap(r.blob, RAW); g.drawImage(b, 0, 0); b.close(); }
+  else await Promise.all([0, 1, 2, 3].map(async (i) => { const b = await get(fill(SOURCES.heightBackup.url, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (e.name === 'AbortError') throw e; if (gone(e)) dead++; return null; }); if (!b) return; g.drawImage(b, (i & 1) * 256, (i >> 1) * 256, 256, 256); b.close(); }));
+  if (dead === 4 && (!r || down(r.status))) throw nobody();
   const d = g.getImageData(0, 0, n, n).data, out = new Float32Array(n * n); for (let i = 0, k = 0; i < out.length; i++, k += 4) out[i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; if (!r?.ok) for (let i = 0; i < out.length; i++) if (out[i] < 0) out[i] = 0;
   if (z >= 8) flatten(out, x, y, z, n); return out;
 }
@@ -72,7 +80,7 @@ const JOBS = {
   /** The picture, with fresh water marked in its fourth channel: 255 is land, 128 is water. */
   async image([x, y, z, lite], signal) {
     const flip = { ...RAW, imageOrientation: 'flipY', ...(lite && { resizeWidth: 384, resizeHeight: 384, resizeQuality: 'medium' }) }; if (z < WET) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, flip); return [b, [b]]; }
-    const up = Math.max(0, z - 12), k = 2 ** up, [[c, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> up, y >> up, z - up).catch(() => null)]); if (!l?.h) { const b = await createImageBitmap(c, flip); return [b, [b]]; }
+    const up = Math.max(0, z - 12), k = 2 ** up, [[c, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> up, y >> up, z - up).catch((e) => { if (e.lost) throw e; return null; })]); if (!l?.h) { const b = await createImageBitmap(c, flip); return [b, [b]]; }
     const A = g.getImageData(0, 0, 512, 512), a = A.data, w = waterIn(a, l.m, (x % k) * 512 / k, (y % k) * 512 / k, 1 / k); for (let i = 0; i < w.length; i++) a[i * 4 + 3] = 255 - 127 * w[i]; mown(a, x, y, z); const b = await createImageBitmap(A, flip); return [b, [b]];
   },
   async plant([x, y, z], signal) { const [[, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> 1, y >> 1, 12)]), o = plant(x, y, g.getImageData(0, 0, 512, 512).data, l.h); return [o, [o.data.buffer, o.index.buffer]]; },
@@ -81,5 +89,5 @@ const JOBS = {
 const WET = 11;                                           // coarser pictures are too far away for a river to shine
 self.onmessage = async ({ data: { id, job, args, stop } }) => {
   if (stop) return live.get(id)?.abort(); const c = new AbortController(); live.set(id, c);
-  try { const [out, move] = await JOBS[job](args, c.signal); if (c.signal.aborted) throw new DOMException('stopped', 'AbortError'); self.postMessage({ id, out }, move); } catch (e) { self.postMessage({ id, error: e.message || String(e), abort: e.name === 'AbortError' }); } finally { live.delete(id); }
+  try { const [out, move] = await JOBS[job](args, c.signal); if (c.signal.aborted) throw new DOMException('stopped', 'AbortError'); self.postMessage({ id, out }, move); } catch (e) { self.postMessage({ id, error: e.message || String(e), abort: e.name === 'AbortError', lost: !!e.lost }); } finally { live.delete(id); }
 };

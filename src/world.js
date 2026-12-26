@@ -12,6 +12,7 @@ import { RUNWAYS } from './places.js';
 import { D, SOURCES, latOf, lonOf, smooth } from './sources.js';
 import { ask } from './crew.js';
 import { loadSky, warm } from './warm.js';
+import { until } from './net.js';
 import { Planting } from './planting.js';
 import { Life } from './life.js';
 import { Traffic } from './company.js';
@@ -123,7 +124,7 @@ class Air extends AerialPerspectiveEffect {
       else if (uRain > 0.) { float pud = smoothstep(.45, .75, wn(q_ / 19.) * .6 + wn(q_ / 5.) * .4); radiance = radiance * mix(1., .62, uRain) + (skI * RECIPROCAL_PI) * uRain * (.03 + .5 * pow(1. - max(-dot(rayDirection, up_), 0.), 5.)) * (.35 + .65 * pud); }
       #if defined(TRANSMITTANCE) || defined(INSCATTER)
       applyTransmittanceInscatter(mix(positionECEF, vCameraPosition, uClear), shadowLength, radiance);
-      if (uRain > 0.) { vec3 t_, uu = normalize(vCameraPosition), hz = normalize(rayDirection - uu * (dot(rayDirection, uu) - .04)); radiance = mix(radiance, mood(GetSkyRadiance(vCameraPosition, hz, 0., sunDirection, t_), hz, 0.) * 1.15, uRain * (1. - exp(-dv / 6500.))); }`);
+      if (uRain > 0.) { float x_ = dv / 6500.; vec3 t_, uu = normalize(vCameraPosition), hz = normalize(rayDirection - uu * (dot(rayDirection, uu) - .04)); radiance = mix(radiance, mood(GetSkyRadiance(vCameraPosition, hz, 0., sunDirection, t_), hz, 0.) * 1.15, uRain * (1. - exp(-x_ * x_ / (x_ + .4)))); }`);      // the haze gathers with distance: wet land right below stays clear, the far land goes
     must('  if (!degenerateNormal) {\n    radiance = getSunSky', '  vec4 raw_ = texture(normalBuffer, uv); float land = raw_.a; if (raw_.z > 2.) { normalECEF = normalize(positionECEF); vec3 b_ = normalECEF * mat3(inverseViewMatrix); gWake = vec3(raw_.xy - b_.xy * .5 - .5, clamp(inputColor.a - 1., 0., 1.)); }        // a boat went by: see life.js\n  gStands = step(1.2, land); if (land <= 0.) radiance = vec3(0.); else if (!degenerateNormal) {\n    radiance = getSunSky');          // open sea makes its own light below
     this.setFragmentShader(f);
   }
@@ -139,12 +140,14 @@ class Veil extends Effect {
   }
 }
 
+/** A tile gives way only when all four of its children are there, also the one behind you that nobody looks at. The library asks for that one last, which on a slow line kept the whole Earth back. So: coarse before fine, then its own order. */
+function coarseFirst(queue) { const old = queue.priorityCallback; queue.priorityCallback = (a, b) => (!a.internal || !b.internal || a.traversal?.used !== b.traversal?.used ? 0 : b.internal.depth - a.internal.depth) || old(a, b); }
 export class World {
   constructor(renderer, lite = false) {
     tile.lite = lite; tile.half = !renderer.extensions.has('OES_texture_float_linear'); this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 2, 1.2e6); this.sun = new THREE.Vector3(1, 0, 0); this.lat = 23.8; this.lon = 90.4; this.h = 1000; this.quality = ''; this.ready = this.open = false; this.rain = 0; this.wet = 0; this.local = [0, 0];
     const overlay = new Imagery(SOURCES.image);
     this.ground = new Terrain({ ...SOURCES.height, overlay, applyOverlayTexture: true, unlit: true });
-    this.tiles = new TilesRenderer(); this.tiles.registerPlugin(this.ground); this.tiles.errorTarget = 2; this.tiles.parseQueue.maxJobs = 48; this.setMemory(330); this.tiles.setCamera(this.camera); this.scene.add(this.tiles.group);
+    this.tiles = new TilesRenderer(); this.tiles.registerPlugin(this.ground); this.tiles.errorTarget = 2; this.tiles.parseQueue.maxJobs = 48; coarseFirst(this.tiles.parseQueue); this.setMemory(330); this.tiles.setCamera(this.camera); this.scene.add(this.tiles.group);
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.base = new GBufferPass(this.scene, this.camera); this.air = new Air(this.camera); this.air.normalBuffer = this.base.normals;
     this.veil_ = new Map(Object.entries({ uP: new THREE.Vector4(1, 1), uUp: new THREE.Vector3(0, 1, 0), uSun: new THREE.Vector3(0, .4, -1), uVeil: 1, uGrey: 0 }).map(([k, v]) => [k, new THREE.Uniform(v)]));
@@ -152,7 +155,7 @@ export class World {
   }
   /** Fetch the sky and the sea, build the clouds, compile everything. The start screen is already up while this runs. */
   async start() {
-    const { lut, waves } = await loadSky(this.r, SKY); this.lut = lut; Object.assign(this.air, lut); this.air.uniforms.get('uSea').value = waves.t; this.air.uniforms.get('uSmax').value.set(...waves.smax); this.ready = true;
+    const { lut, waves } = await until(() => loadSky(this.r, SKY)); this.lut = lut; Object.assign(this.air, lut); this.air.uniforms.get('uSea').value = waves.t; this.air.uniforms.get('uSmax').value.set(...waves.smax); this.ready = true;
     this.clouds = makeClouds(this.camera, this.air, lut); if (this.sky_) this.setClouds(...this.sky_); await this.clouds.arrived; await this.warm(); this.open = true;
   }
   /** Compile the shaders of the next frames before anybody needs them. */
@@ -207,7 +210,7 @@ function makeClouds(camera, air, lut) {
    Object.assign(c, lut);
   c.events.addEventListener('change', (e) => { if (e.property === 'atmosphereOverlay') air.overlay = c.atmosphereOverlay; if (e.property === 'atmosphereShadow') air.shadow = c.atmosphereShadow; if (e.property === 'atmosphereShadowLength') air.shadowLength = c.atmosphereShadowLength; });
   const T = (t, mip) => { t.minFilter = mip ? THREE.LinearMipMapLinearFilter : THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (t.isData3DTexture) { t.wrapR = THREE.RepeatWrapping; t.format = THREE.RedFormat; } t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
-  const got = [], wait = (go) => got.push(new Promise(go)), cube = (n, f, set) => wait((ok, bad) => new DataTextureLoader(THREE.Data3DTexture, parseUint8Array, { width: n, height: n, depth: n }).load(SKY + f, (t) => { set(T(t)); ok(); }, undefined, bad)), flat = (f, set) => wait((ok, bad) => new THREE.TextureLoader().load(SKY + f, (t) => { set(T(t, 1)); ok(); }, undefined, bad));
+  const got = [], wait = (go) => got.push(until(() => new Promise(go))), cube = (n, f, set) => wait((ok, bad) => new DataTextureLoader(THREE.Data3DTexture, parseUint8Array, { width: n, height: n, depth: n }).load(SKY + f, (t) => { set(T(t)); ok(); }, undefined, bad)), flat = (f, set) => wait((ok, bad) => new THREE.TextureLoader().load(SKY + f, (t) => { set(T(t, 1)); ok(); }, undefined, bad));
   flat('local_weather.png', (t) => (c.localWeatherTexture = t)); flat('turbulence.png', (t) => (c.turbulenceTexture = t));
   cube(CLOUD_SHAPE_TEXTURE_SIZE, 'shape.bin', (t) => (c.shapeTexture = t)); cube(CLOUD_SHAPE_DETAIL_TEXTURE_SIZE, 'shape_detail.bin', (t) => (c.shapeDetailTexture = t)); wait((ok, bad) => new STBNLoader().load(SKY + 'stbn.bin', (t) => { air.stbnTexture = t; c.stbnTexture = t; ok(); }, undefined, bad));
   c.arrived = Promise.all(got); return c;

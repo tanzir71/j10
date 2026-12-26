@@ -13,6 +13,7 @@ Where the code and this page disagree, the code wins.
 | `src/world.js` | Terrain, pictures, sea, haze, clouds, runways |
 | `src/gbuffer.js` | Draws the world once into colour and direction. Everything in the world scene must use `facing`, `painted` or `solid` from here |
 | `src/ground.worker.js`, `src/crew.js` | Downloads and decodes pictures and heights off the main thread, and plants each tile |
+| `src/net.js` | Knows whether the network is there, and tries again when it comes back |
 | `src/water.js` | Finds rivers and lakes in the heights and the picture |
 | `src/plant.js` | Decides what stands where. Plain numbers, no three.js, runs in the worker |
 | `src/models.js`, `src/airfield.js` | Shapes of trees, houses, boats and towers, and everything beside a runway |
@@ -64,7 +65,8 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 
 ## World
 
-- Heights and pictures stream from Mapterhorn at true scale, about 18 m per height point and 9 m per picture pixel over Bangladesh. If it fails, heights come from the AWS terrain tiles and pictures from EOX 2016, tile by tile.
+- Heights and pictures stream from Mapterhorn at true scale, about 18 m per height point and 9 m per picture pixel over Bangladesh. If it fails, heights come from the AWS terrain tiles and pictures from EOX 2016, tile by tile. A download that sends nothing for 15 seconds is dropped and asked again.
+- Everything the workers do waits in one line (`src/crew.js`), 16 jobs at a time, coarse tiles first. A tile gives way only when all four of its children have arrived, so one late coarse tile would keep a whole country blurred.
 - Over Bangladesh the EOX 2016 picture is blended in, because Mapterhorn has brown patches near Dhaka.
 - The sea is a shader wherever the height is zero. Its waves are baked from a real wind spectrum by `npm run waves`: two looping sheets, used at 420 m, 1,290 m, 40 m and 13 m.
 - Rivers and lakes are found from dead flat ground in the heights and from the picture, and drawn as fresh water.
@@ -106,6 +108,8 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 | Wind | 4 to 9 m/s, per place | 10 m/s from the south |
 | Cloud cover | 26% | 74% |
 
+Rain haze builds up with distance (`x_` in `src/world.js`): the ground right below stays clear and the far land is gone. In rain, the starts between 520 and 3,000 m begin at 520 m, under the cloud.
+
 Blur is a full 1/60 s shutter, 1 px far and 2 px near at 1080 lines, 2.6 times that while the camera circles the jet. Vignette 0.20, grain 0.022, sharpening 0.15, S curve 0.15.
 
 White water appears only where a strong gust breaks a steep wave, and at the shore.
@@ -141,6 +145,33 @@ Where the graphics chip cannot smooth 32 bit heights, the ground is kept in 16 b
 ## Starting up
 
 The jet's model loads, its shaders compile, and the start screen appears over a plain sky (`Veil` in `src/world.js`). Behind it the sky tables, clouds and ground load. `GAME.there` is true when the ground under the jet has arrived. A new material is compiled ahead by `warm()` only if it is in the scene at that moment.
+
+The flight starts when every tile has arrived, or after 14 seconds with more than five of them, or after 30 with any at all.
+
+## When something is wrong
+
+| What happens | What the page says |
+|---|---|
+| No network | "No internet connection", and it carries on by itself when the line is back |
+| Every map server is dead | "The map servers do not answer", and it keeps asking |
+| 25 seconds and no ground | "The ground is taking long to arrive" |
+| No WebGL, or the graphics chip gives up | A full page that says so, with a button to load again |
+
+The texts are in `TROUBLE` in `src/ui.js`. Flying never stops for the network: coarser ground stays until the sharp one is there.
+
+## Tests
+
+All of them open the built game in `docs/`, so run `npm run build` first. They need Chrome. Each ends with "nothing wrong", or lists what is and exits with an error.
+
+| Command | Checks |
+|---|---|
+| `npm run check` | The flight numbers above. Reads `src/`, needs no browser |
+| `npm run fly` | Take-off, hard turn, three landings in moving wind, the sea, a jump on the map. Nothing is drawn |
+| `npm run every` | Flies every start with both jets under both skies and saves 32 pictures in `handover/shots` |
+| `npm run phone` | Every screen at 640 x 360 with two thumbs. `node tools/phone.mjs 844x390` for a common size |
+| `npm run offline` | No servers, no network, a line that comes back, downloads that go silent |
+| `npm run soak` | 21 minutes of flying, memory every minute |
+| `npm run perf` | Frame times. Close other programs first: a video in another window is enough to halve them |
 
 ## Screens
 

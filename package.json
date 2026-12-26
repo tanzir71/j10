@@ -12,7 +12,11 @@
     "perf": "node tools/perf.mjs",
     "shoot": "node tools/shoot.mjs handover/shots",
     "waves": "python3 tools/water_waves.py public/sky",
-    "models": "python3 tools/blender/jets.py public/models"
+    "models": "python3 tools/blender/jets.py public/models",
+    "every": "node tools/every.mjs handover/shots",
+    "phone": "node tools/phone.mjs",
+    "offline": "node tools/offline.mjs",
+    "soak": "node tools/soak.mjs"
   },
   "dependencies": {
     "@fontsource/b612": "^5.0.0",

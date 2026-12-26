@@ -7,6 +7,11 @@ import { drawMap, jetMark } from './map.js';
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const seg = (name, list, now) => `<div class="seg" data-seg="${name}">${list.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(now) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
 const SKIES = [['fair', 'Late afternoon'], ['rain', 'Rain']], FT = 3.28084, km = (m) => (m < 1e4 ? (m / 1000).toFixed(1) : Math.round(m / 1000).toLocaleString('en')) + ' km';
+const TROUBLE = {
+  offline: ['No internet connection', 'The Earth is downloaded as you fly, so the ground ahead stays blurred or empty. The game carries on by itself when the connection is back.'],
+  servers: ['The map servers do not answer', 'The Earth is downloaded from them as you fly. The game tries again every few seconds and carries on by itself.'],
+  slow: ['The ground is taking long to arrive', 'The connection seems slow. The Earth appears as soon as enough of it is here.'],
+};
 const PADS = '<div class="pads"><div class="stick"><i></i></div><button class="stop" data-do="pause" aria-label="Pause"><i></i></button><div class="lever" aria-label="Throttle"><i></i></div><button class="wheels" data-do="wheels">Wheels</button><button class="brake">Brakes</button></div>';
 export class Ui {
   constructor(root, act) { this.root = root; this.act = act; this.open = null;
@@ -14,6 +19,10 @@ export class Ui {
     root.addEventListener('input', (e) => { if (e.target.dataset.set) act.set(e.target.dataset.set, +e.target.value); }); }
   show(name, data) { this.root.replaceChildren(); this.open = name; this.loop = null; if (!name) return; const n = this[name](data); this.root.append(...[n].flat()); this.after?.(); this.after = null; }
 
+  /** What is wrong, in plain words, over any screen. An empty key takes it away. */
+  trouble(key) { const e = document.querySelector('.trouble'), t = TROUBLE[key]; e.hidden = !t; if (t) e.innerHTML = `<p>${t[0]}</p><p class="dim">${t[1]}</p>`; }
+  /** Something that ends the game: only loading the page again helps. */
+  broken({ title, text }) { return el(`<div class="black"><h1>${title}</h1><p class="dim">${text}</p><footer><button class="go" data-do="reload">Load again</button></footer></div>`); }
   loading() { return el(`<div class="load"><div><h1>Shongkhochil</h1><p class="meta">শঙ্খচিল, the kite that follows the rivers</p><div class="bar"><i style="width:6%"></i></div><p class="dim">Laying out the ground</p></div></div>`); }
   progress(f, t) { const b = this.root.querySelector('.load .bar i'); if (b) { b.style.width = `${Math.round(f * 100)}%`; if (t) b.closest('.load').querySelector('.dim').textContent = t; } }
 
@@ -54,7 +63,7 @@ export class Ui {
     const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`, rows = [
       ['Ground', `${a('https://mapterhorn.com', 'Mapterhorn')}. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.`],
       ['Pictures from space', `Contains modified Copernicus Sentinel data. Distant ground from NASA Blue Marble. Bangladesh: ${a('https://cloudless.eox.at', 'EOxCloudless')} by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), ${a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}, colours changed.`],
-      ['Backup heights', 'Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.'], ['Runways and peaks', 'OurAirports and Natural Earth, public domain.'], ['Sky and clouds', 'three-atmosphere and three-clouds by takram.'], ['Sound', `Recordings in the public domain (CC0): ${a('https://freesound.org/s/322178/', 'F-16 idle')} by ikbenraar, ${a('https://freesound.org/s/162445/', 'F/A-18F')} by qubodup from a US Navy film, ${a('https://freesound.org/s/874299/', 'rain')} by gyzhor, ${a('https://freesound.org/s/425273/', 'landing gear')} by 77Pacer. No recording of a J-10C or a Yak-130 is used.`], ['Built with', 'three.js, 3DTilesRenderer, postprocessing. Typeface B612.']];
+      ['Backup heights', 'Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.'], ['Runways and peaks', 'OurAirports and Natural Earth, public domain.'], ['Sky and clouds', 'three-atmosphere and three-clouds by takram.'], ['Sound', `Recordings in the public domain (CC0): ${a('https://freesound.org/s/322178/', 'F-16 idle')} by ikbenraar, ${a('https://freesound.org/s/162445/', 'F/A-18F')} by qubodup from a US Navy film, ${a('https://freesound.org/s/874299/', 'rain')} by gyzhor, ${a('https://freesound.org/s/425273/', 'landing gear')} by 77Pacer. No recording of a J-10C or a Yak-130 is used.`], ['Built with', `three.js, 3DTilesRenderer, postprocessing. Typeface B612. ${a('./licences.txt', 'All licences in full')}.`]];
     return el(`<div class="shade"><div class="panel keys credits"><h2>Credits</h2><div class="in"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div><footer><button class="go" data-do="${back}">Done</button></footer></div></div>`);
   }
   landing({ td, units }) {

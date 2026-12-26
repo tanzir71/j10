@@ -22,6 +22,8 @@ The Credits screen in `src/ui.js` shows the lines marked **required**. Keep the 
 | postprocessing | | Zlib |
 | B612, B612 Mono | | SIL Open Font Licence |
 
+The full text of every software and typeface licence is in `public/licences.txt`, linked from the Credits screen. Add to it when a package is added.
+
 CC0 asks for no credit. The names are there because it is fair, and so anyone can check. Each licence was read on the sound's own page on 26 December 2026.
 
 Both jets were modelled from scratch for this game. No model or texture was taken from another project.

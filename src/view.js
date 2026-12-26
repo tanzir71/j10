@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getSunLightColor, SkyLightProbe } from '@takram/three-atmosphere';
 import { DEG, clamp, buffet } from './jet.js';
+import { until } from './net.js';
 import { Effects } from './effects.js';
 import { Wingman } from './company.js';
 
@@ -19,7 +20,7 @@ export class View {
   /** Load one jet's model, once. */
   preload(id) {
     return (this.jets[id] ??= (async () => {
-      const g = (await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`)).scene, j = { out: g, n: {} };
+      const g = (await until(() => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`))).scene, j = { out: g, n: {} };
       g.traverse((m) => { if (m.name) j.n[m.name] = m; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.material.name === 'canopy_glass') { m.material = new THREE.MeshPhysicalMaterial({ color: '#0c1114', roughness: .03, transparent: true, opacity: .45, depthWrite: false, envMapIntensity: 1.6 }); m.castShadow = false; m.renderOrder = 5; } } });
       j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); return j;
     })());

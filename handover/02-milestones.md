@@ -63,13 +63,13 @@ Each milestone ends with a push to `main` and a line in `handover/STATUS.md`.
 
 **You can now:** trust it. This is the only milestone for tests.
 
-- [ ] `npm run check` prints the table in `01-how-it-works.md` or better
-- [ ] `npm run fly` ends without an error: take-off, hard turn, landing, sea, map jump
-- [ ] Every start, both jets, both skies: no black dots, white patches, seams in the sea or holes in the ground
-- [ ] Every screen matches its picture in `handover/screens/`
-- [ ] Warm land, cool water in every afternoon picture. Under 1% pure white
-- [ ] 60 fps on a laptop, 30 fps or more on a mid-range phone
-- [ ] Twenty minutes of flying without memory growing past the limit
-- [ ] With Mapterhorn blocked, heights still load from the backup
-- [ ] Offline, the page says so in plain words instead of showing an empty Earth
-- [ ] Credits complete, watermark on every screen, no key or login anywhere
+- [x] `npm run check` prints the table in `01-how-it-works.md` or better
+- [x] `npm run fly` ends without an error: take-off, hard turn, landing, sea, map jump
+- [x] Every start, both jets, both skies: no black dots, white patches, seams in the sea or holes in the ground
+- [x] Every screen matches its picture in `handover/screens/`
+- [x] Warm land, cool water in every afternoon picture. Under 1% pure white
+- [ ] 60 fps on a laptop, 30 fps or more on a mid-range phone. **Open:** the graphics chip was shared with another program during the test, and no real phone was tried. See `STATUS.md`
+- [x] Twenty minutes of flying without memory growing past the limit
+- [x] With Mapterhorn blocked, heights still load from the backup
+- [x] Offline, the page says so in plain words instead of showing an empty Earth
+- [x] Credits complete, watermark on every screen, no key or login anywhere
