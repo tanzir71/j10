@@ -197,8 +197,14 @@ export class World {
     const E = this.camera.matrixWorld.elements, w = (this.walk_ ??= { n: 0, e: new Float64Array(9) }), e = w.e, turn = Math.min(E[8] * e[0] + E[9] * e[1] + E[10] * e[2], E[4] * e[3] + E[5] * e[4] + E[6] * e[5]), gone = Math.hypot(E[12] - e[6], E[13] - e[7], E[14] - e[8]);
     if (this.calm && this.open && ++w.n < 3 && turn > .99996 && gone < 60) return false; w.n = 0; e.set([E[8], E[9], E[10], E[4], E[5], E[6], E[12], E[13], E[14]]); return true;
   }
+  /** Ground nobody looks at any more leaves the line: after two seconds in flight, at once when a new flight starts somewhere else (left). The tile library only drops what has not been started, and here everything starts at once. */
+  tidy() {
+    const T = this.tiles, now = performance.now(), idle = (this.idle_ ??= new WeakMap()), drop = []; if (!this.left && now - (this.tidied ?? 0) < 500) return; this.tidied = now;
+    for (const t of T.loadingTiles) if (T.lruCache.isUsed(t)) idle.delete(t); else if (this.left || now - (idle.get(t) ?? now) > 2000) drop.push(t); else if (!idle.has(t)) idle.set(t, now);
+    for (const t of drop) T.lruCache.remove(t); this.left = false;
+  }
   render(dt) {
-    shared.uTime.value += dt; if (this.due()) this.tiles.update(); if (this.veil > 0) { const c = this.camera, e = c.projectionMatrix.elements, u = (k) => this.veil_.get(k).value; u('uP').set(e[0], e[5], e[8], e[9]); u('uUp').copy(c.position).normalize().transformDirection(c.matrixWorldInverse); u('uSun').copy(this.sun).transformDirection(c.matrixWorldInverse); this.veil_.get('uGrey').value = this.wet; }
+    shared.uTime.value += dt; if (this.due()) { this.tiles.update(); this.tidy(); } if (this.veil > 0) { const c = this.camera, e = c.projectionMatrix.elements, u = (k) => this.veil_.get(k).value; u('uP').set(e[0], e[5], e[8], e[9]); u('uUp').copy(c.position).normalize().transformDirection(c.matrixWorldInverse); u('uSun').copy(this.sun).transformDirection(c.matrixWorldInverse); this.veil_.get('uGrey').value = this.wet; }
     this.composer.render(dt);
   }
 }

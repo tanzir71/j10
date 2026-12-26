@@ -13,7 +13,7 @@ const TINT = new THREE.Color(1.16, 1, .76), REACH = { j10c: 18.5, yak130: 14 }; 
 export class View {
   constructor(renderer, world) {
     this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.life = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 }; this.post = null; this.wide = 1;
-    this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.skins = [];
+    this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.have = new Set(); this.skins = [];
     const L = (this.sun = new THREE.DirectionalLight('#fff', 1)); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; Object.assign(L.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 60 }); this.scene.add(L, L.target);
     world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); { const g = new THREE.PMREMGenerator(renderer), b = skyBall(); this.scene.environment = g.fromEquirectangular(b).texture; b.dispose(); } this.fx = new Effects(this); this.wing = new Wingman(this);
   }
@@ -22,7 +22,7 @@ export class View {
     return (this.jets[id] ??= (async () => {
       const g = (await until(() => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${id}.glb`))).scene, j = { out: g, n: {} };
       g.traverse((m) => { if (m.name) j.n[m.name] = m; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.material.name === 'canopy_glass') { m.material = new THREE.MeshPhysicalMaterial({ color: '#0c1114', roughness: .03, transparent: true, opacity: .45, depthWrite: false, envMapIntensity: 1.6 }); m.castShadow = false; m.renderOrder = 5; } } });
-      j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); return j;
+      this.have.add(id); j.flames = [0, 1].map((i) => j.n[`nozzle_${i}`]).filter(Boolean).map((n) => { const f = flame(.46); n.add(f); return f; }); return j;
     })());
   }
   async setJet(id) {
@@ -54,7 +54,7 @@ export class View {
     this.rollCam += (clamp(Math.cos(s.gam || 0) * s.phi, -2.2, 2.2) * .38 - this.rollCam) * (this.still ? 1 : 1 - Math.exp(-dt / .28));
     const up = Math.abs(dir.y) > .96 ? new THREE.Vector3(0, 1, 0).applyQuaternion(q) : new THREE.Vector3(0, 1, 0), want = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), dir, up)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.rollCam));
     if (this.still || this.cam.angleTo(want) > 1.6) this.cam.copy(want); else this.cam.slerp(want, 1 - Math.exp(-dt * 2.4));
-    const ax = s.acc ? s.acc[0] * dir.x + s.acc[1] * dir.y + s.acc[2] * dir.z : 0; this.push += (clamp(ax * .10, -1.6, 2.6) - this.push) * Math.min(1, dt * 2.2);                       // falls back a little when the burner lights
+    const ax = s.acc ? s.acc[0] * dir.x + s.acc[1] * dir.y + s.acc[2] * dir.z : 0; this.slow = this.slow === undefined || this.still ? s.core : this.slow + (s.core - this.slow) * Math.min(1, dt * .7); this.push += (clamp(ax * .14 + (s.core - this.slow) * 3.2 + s.ab * .9 - s.air * .8, -2.4, 3.4) - this.push) * Math.min(1, dt * 2.2);       // the jet pulls ahead when the power comes on, and the camera closes in when it goes
     const d = REACH[this.id] * this.far + this.push, view = this.cam.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(L.pitch, L.yaw, 0, 'YXZ'))), T = this.t, on = this.still ? 0 : this.life, n = (f, o) => (Math.sin(T * f * 6.283 + o) + Math.sin(T * f * 9.87 + o * 2.7) * .6 + Math.sin(T * f * 3.71 + o * 4.1) * .8) / 1.7, turn = (o) => (n(.3, o) * .35 + n(1.1, o + 9) * .15 + n(3.5, o + 21) * .04) * DEG * on, p = new THREE.Vector3(n(.21, 5) * .22 * on, d * .19 + n(.27, 2) * .12 * on, d + n(.17, 7) * .25 * on).applyQuaternion(view), I = q.clone().invert(); p.y = Math.max(p.y, s.ground - s.p[1] + 1.4);
     cam.position.copy(p).applyQuaternion(I); cam.quaternion.copy(I).multiply(view).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.075 + turn(1) + N(77, 3) * .0024 + s.ab * Math.sin(this.t * 61) * .0005, turn(2) + N(67, 4) * .0016, turn(3) * .7 + N(59, 5) * .002)));
   }

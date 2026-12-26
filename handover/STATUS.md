@@ -179,9 +179,18 @@ Found and fixed:
 - In rain the jet threw a hard sun shadow on the runway. Now there is only a faint dark patch under the wheels.
 - The wingman's strobe was a large white ball beside the fin. It is smaller and sits on the fin.
 - **Ground covered the runway for a few seconds at Dhaka on a slow line.** The first push of this milestone had this fault, and the new loading order had brought it out. Far tiles are drawn with points a kilometre or more apart, and those missed the level strip under the runway. The strip is now wide enough on far tiles, so the runway stands from the first picture on.
-- A stalled download held one of the 16 places for 15 seconds. It now gives up its place after 5. With one download in five stalled, the ground is done in 66 s instead of 115.
+- A stalled download held one of the 16 places for 15 seconds. It now gives up its place (after 5 seconds at first, now sooner, see below). With one download in five stalled, the ground is done in 66 s instead of 115.
 - Credits link to the full text of every software licence (`public/licences.txt`), which those licences ask for.
 - The test pilot in `npm run fly` could not correct its height and once landed short in a frozen gust, while the script still ended as if all was well. It now follows the slope, and a wrong result ends with an error.
+
+After the first real flights:
+
+- **Shift, Ctrl and Space seemed dead.** They worked, but the default start never named the keys, and at 23,000 ft three seconds of full power added a few knots. Now the hint names them, a power bar with the key names stands beside the speed, and the speed shows its change per second. The camera falls back and closes in with the power. Holding Shift goes on into the afterburner, holding the slow key goes on into the air brake. The flight numbers are the same as before.
+- **Slowing down is now X.** Ctrl still works, but Ctrl+W, slow down with the nose going down, closes the browser tab. With Ctrl held in flight the browser now asks first.
+- **Choosing the Yak-130 left the J-10C on the start screen.** Its model waited behind 17 MB of sky files. It now comes right after the first jet, and the panel says so while it is on its way. Pressing Fly early waits for the right jet.
+- Esc did nothing on the pause screen after a slider was touched.
+- Your own strobe was still the large white ball. It is now like the wingman's.
+- **The ground took far too long to sharpen.** The terrain server thinks for one to two and a half seconds before it sends a small picture, and each wait held one of 16 places. A download now holds a place only while it is receiving, with 48 out at most, and ground you have left drops out of the line. With recorded tiles and the same waits: a cold start is sharp after 19 s instead of 41 to 44, a jump to Everest after 9 to 11 instead of 26. On a slow line nothing changes.
 
 What could not be tested here:
 

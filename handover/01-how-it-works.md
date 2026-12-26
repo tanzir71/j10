@@ -129,6 +129,16 @@ White water appears only where a strong gust breaks a steep wave, and at the sho
 
 Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times. `?fps` at the end of the address shows a frame counter in flight.
 
+## Speed on a keyboard
+
+| Key | Does |
+|---|---|
+| Shift | Power up. A tap is about 5%, holding it reaches full power in about a second. Held half a second longer it lights the burner |
+| X, also Ctrl or minus | Power down. Held at idle it opens the air brake, on the ground the wheel brakes |
+| Space | Air brake, wheel brakes |
+
+The bar beside the speed is the engine, its tick is what you ask for, the short part on top is the burner. The key names stand beside it until you have used them for a second and a half. Never name Ctrl on screen: Ctrl+W closes the tab.
+
 ## Phone and touch
 
 Fingers are found with `(pointer: coarse)`, or by the first touch on a laptop that has both. `?touch` in the address shows the thumb controls on a computer. A phone is a touch screen under 600 pixels on its short side.

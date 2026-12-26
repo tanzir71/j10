@@ -7,10 +7,10 @@ import { D, DELTA, EARTH, SOURCES, fill, latOf, lonOf, smooth, tileOf } from './
 const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, live = new Map();
 const canvas = (w, h) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const down = (s) => s >= 500 || s === 429, gone = (e) => e instanceof TypeError || down(e.status), nobody = () => Object.assign(new Error('no server answers'), { lost: true });      // a missing picture is an answer, a dead line is not
-/** A download with a limit on silence, not on slowness. After 5 s without one byte the job gives up its place in the line (crew.js). After 15 s the download is dropped and asked again, once. */
+/** A download with a limit on silence, not on slowness. A job gives up its place in the line (crew.js) when the first byte takes longer than 0.7 s, or after 5 s of silence in the middle: some map servers think for two seconds before they send a small picture. After 15 s the download is dropped and asked again, once. */
 async function load(url, signal, again = true) {
-  if (signal?.aborted) throw new DOMException('stopped', 'AbortError'); const c = new AbortController(), stop = () => c.abort(); let t = 0, u = 0; const hush = () => { clearTimeout(t); clearTimeout(u); }, beat = () => { hush(); u = setTimeout(() => signal?.quiet?.(), 5e3); t = setTimeout(() => c.abort(new TypeError('silent')), 15e3); };
-  signal?.addEventListener('abort', stop, { once: true }); beat();
+  if (signal?.aborted) throw new DOMException('stopped', 'AbortError'); const c = new AbortController(), stop = () => c.abort(); let t = 0, u = 0; const hush = () => { clearTimeout(t); clearTimeout(u); }, beat = (ms = 5e3) => { hush(); u = setTimeout(() => signal?.quiet?.(), ms); t = setTimeout(() => c.abort(new TypeError('silent')), 15e3); };
+  signal?.addEventListener('abort', stop, { once: true }); beat(700);
   try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) return { ok: false, status: r.status }; const parts = [], q = r.body.getReader(); for (;;) { const { done, value } = await q.read(); if (done) break; beat(); parts.push(value); } return { ok: true, status: r.status, blob: new Blob(parts, { type: r.headers.get('content-type') ?? '' }) }; }
   catch (e) { if (again && e.message === 'silent') return load(url, signal, false); throw e; } finally { hush(); signal?.removeEventListener('abort', stop); }
 }
