@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getSunLightColor, SkyLightProbe } from '@takram/three-atmosphere';
 import { DEG, clamp, buffet } from './jet.js';
 import { Effects } from './effects.js';
+import { Wingman } from './company.js';
 
 const EARLY = { sun: [1.79, 1.44, 1.30], sky: [.0106, .0184, .0438] };     // light on the jet until the sky tables are in
 const TINT = new THREE.Color(1.16, 1, .76), REACH = { j10c: 18.5, yak130: 14 };               // metres behind the jet
@@ -13,7 +14,7 @@ export class View {
     this.r = renderer; this.world = world; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .3, 6000); this.mode = 'chase'; this.zoom = 0; this.far = 1; this.life = 1; this.still = false; this.shift = 0; this.orbit = { yaw: .85, pitch: .1, dist: 25 };
     this.look = { yaw: 0, pitch: 0, ty: 0, tp: 0 }; this.cam = new THREE.Quaternion(); this.rollCam = 0; this.push = 0; this.kick = null; this.shake = 0; this.t = 0; this.body = new THREE.Matrix4(); this.jets = {}; this.skins = [];
     const L = (this.sun = new THREE.DirectionalLight('#fff', 1)); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.bias = -.0004; L.shadow.normalBias = .03; Object.assign(L.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: .5, far: 60 }); this.scene.add(L, L.target);
-    world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); { const g = new THREE.PMREMGenerator(renderer), b = skyBall(); this.scene.environment = g.fromEquirectangular(b).texture; b.dispose(); } this.fx = new Effects(this);
+    world.film.near.draw = () => this.render(); this.probe = new SkyLightProbe(); { const g = new THREE.PMREMGenerator(renderer), b = skyBall(); this.scene.environment = g.fromEquirectangular(b).texture; b.dispose(); } this.fx = new Effects(this); this.wing = new Wingman(this);
   }
   /** Load one jet's model, once. */
   preload(id) {
@@ -24,7 +25,7 @@ export class View {
     })());
   }
   async setJet(id) {
-    const j = await this.preload(id); if (this.jet === j) return;
+    const j = await this.preload(id); if (this.jet === j) return; this.wing.drop(); this.wing.hide();
     if (this.jet) this.scene.remove(this.jet.out); this.jet = j; this.id = id; this.scene.add(this.jet.out); this.skins = new Set(); this.jet.out.traverse((m) => { if (m.isMesh && m.material.name === 'skin') this.skins.add(m.material); }); this.fx.setJet(id);
   }
   setSize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
@@ -44,7 +45,7 @@ export class View {
     const fast = this.mode === 'chase' ? 6 * clamp((s.V - 140) / 260, 0, 1) + 3 * s.ab : 0; this.kick = this.kick === null || this.still ? fast : this.kick + (fast - this.kick) * Math.min(1, dt * 2); const fov = (this.mode === 'chase' ? 52 + this.kick : 40) * (1 - this.zoom) + 20 * this.zoom;
     if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); this.world.camera.fov = fov; this.world.camera.updateProjectionMatrix(); }
     this[this.mode](s, dt, q); cam.updateMatrixWorld(); const W = this.world.camera; W.matrixWorld.multiplyMatrices(this.body, cam.matrixWorld); W.matrixWorld.decompose(W.position, W.quaternion, W.scale); W.updateMatrixWorld(); this.world.film.u(this.world.film.blur, { uFocus: REACH[this.id] * this.far + 5 }); this.world.film.mark(dt); this.world.film.sun(this.world.sun, 1 - this.world.wet);
-    this.fx.update(s, dt, frame, s.p[1] - s.ground - (s.j.gearH - .12), s.ground);
+    this.fx.update(s, dt, frame, s.p[1] - s.ground - (s.j.gearH - .12), s.ground); this.wing.update(s, dt, frame, this.at ?? [0, 0], s.p[1] - s.ground, !!this.flying);
   }
   /** Behind and a little above. The camera turns after the jet does, so you see it roll and pull before the world swings round. It is never dead still: three slow turns, .35, .15 and .04 degrees, scaled by life. */
   chase(s, dt, q) {

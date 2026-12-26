@@ -13,6 +13,8 @@ import { D, SOURCES, latOf, lonOf, smooth } from './sources.js';
 import { ask } from './crew.js';
 import { loadSky, warm } from './warm.js';
 import { Planting } from './planting.js';
+import { Life } from './life.js';
+import { Traffic } from './company.js';
 import { NOISE, grain } from './noise.js';
 
 export { SOURCES } from './sources.js';
@@ -74,7 +76,9 @@ const AIR = `uniform float uClear; uniform float uTime; uniform float uRain; uni
     return mix(w, mix(vec3(l), c, .42) * .62, uRain); }
   float gustAt(vec2 p) { vec2 q = p - uWind.xy * uTime * .8; float g = .5 + .5 * (.50 * sin(dot(q, vec2(.047, .021)) + .7) + .30 * sin(dot(q, vec2(-.031, .079)) + 2.1) + .20 * sin(dot(q, vec2(.113, -.067)) + 4.4)); return .15 + .85 * g * g; }      // same as weather.js: change both
   // foam has a skin of its own, and goes dull as it thins out
-  vec3 foam(float t, vec2 q) { return vec3(.66, .70, .72) * mix(.42, 1., t) * (.74 + .36 * wn(q / .42) + .16 * wn(q / 1.7)); }
+  vec3 foam(float t, vec2 q) { return vec3(.60, .71, .82) * mix(.74, 1.08, t) * (.74 + .36 * wn(q / .42) + .16 * wn(q / 1.7)); }
+  // the sides of a boat's waves that face the sun shine, the others go dark: that is what you see of a wake from above
+  float sides(vec2 sl) { return 1. + clamp(-dot(sl, vec2(dot(sunDirection, uE), dot(sunDirection, uN))) * 1.9 * (1. - .7 * uRain), -.42, .80); }
   uniform sampler2DArray uSea; uniform vec2 uSmax;
   // one layer of baked waves: turned to run with the wind, two frames mixed, slopes added to sl and their squares to sq
   void sheet(vec2 q, vec2 gx, vec2 gy, float first, float size, float loop, vec2 turn, float amt, inout vec2 sl, inout float sq) {
@@ -84,20 +88,20 @@ const AIR = `uniform float uClear; uniform float uTime; uniform float uRain; uni
     float gu = gustAt(q), U = uWind.z * (.55 + .7 * gu) + 1., mss = (.003 + .00512 * U) * (1. + uRain * .8), cv = max(-dot(ray, up), .03); vec2 sl = vec2(0.); float raw = 0., lost;
     sheet(q, gx, gy, 0., 420., 24., vec2(1., 0.), .75, sl, raw); sheet(q + 911., gx, gy, 0., 1290., 42., vec2(.921, .389), .62, sl, raw); sheet(q, gx, gy, 32., 40., 8., vec2(.985, -.174), .80, sl, raw); sheet(q + 57., gx, gy, 32., 12.7, 4.5, vec2(.766, .643), .60, sl, raw);
     float g_ = sqrt(mss / .0235); sl *= g_; lost = max(0., raw * g_ * g_ - dot(sl, sl));                       // detail too small to see becomes roughness, so far water turns to sheen and the sun stretches into a path
-    float s2 = .0035 + lost * .9; vec3 N = normalize(up - (uE * sl.x + uN * sl.y)), R = reflect(ray, N); R = normalize(R + up * (.05 + sqrt(s2) * .6 + max(0., .02 - dot(R, up)))); float c = clamp(-dot(ray, N), 0., 1.), F = .02 + .55 * pow(1. - c, 5.); vec3 t, col = mood(GetSkyRadiance(p, R, 0., sunDirection, t), R, 0.); float path = pow(max(0., dot(normalize(ray - up * dot(ray, up)), normalize(sunDirection - up * dot(sunDirection, up)))), 6.); col *= mix(vec3(.80, .98, 1.16), vec3(1.), max(path, uRain));      // keep it blue except in the path to the sun
+    sl += gWake.xy; float s2 = .0035 + lost * .9 + gWake.z * .01; vec3 N = normalize(up - (uE * sl.x + uN * sl.y)), R = reflect(ray, N); R = normalize(R + up * (.05 + sqrt(s2) * .6 + max(0., .02 - dot(R, up)))); float c = clamp(-dot(ray, N), 0., 1.), F = .02 + .55 * pow(1. - c, 5.); vec3 t, col = mood(GetSkyRadiance(p, R, 0., sunDirection, t), R, 0.); float path = pow(max(0., dot(normalize(ray - up * dot(ray, up)), normalize(sunDirection - up * dot(sunDirection, up)))), 6.); col *= mix(vec3(.80, .98, 1.16), vec3(1.), max(path, uRain));      // keep it blue except in the path to the sun
     vec3 h = normalize(sunDirection - ray); float ct = max(dot(h, N), 1e-3), tt = (1. - ct * ct) / (ct * ct), gl = min(exp(-tt / s2) / (3.1416 * s2 * ct * ct * ct * ct) * (.02 + .98 * pow(1. - max(dot(h, -ray), 0.), 5.)) / (4. * max(cv, .08)), 26.);
     float crest = smoothstep(.17, .34, dot(sl, sl) * 2.2 + (wn(q / 5.) - .5) * .12) * smoothstep(.50, .92, gu) * smoothstep(5.5, 12., U) * (1. - smoothstep(500., 4500., d)), lace = .25 + .75 * smoothstep(.35, .7, wn(q / 1.1 + uTime * .1) * .6 + wn(q / .37) * .4), thick = clamp(crest * lace, 0., .8);       // white water only where a strong gust breaks a steep wave
     float ring = 0.; if (uRain > .3 && d < 220.) { vec2 g = q * .9, id = floor(g), f = fract(g) - .5 - (vec2(wh(id), wh(id + 9.)) - .5) * .5; float ph = fract(uTime * 1.3 + wh(id + 3.) * 7.), r = length(f); ring = smoothstep(.05, 0., abs(r - ph * .42)) * (1. - ph) * (1. - smoothstep(60., 220., d)); }
     vec3 deep = mix(vec3(.018, .048, .059), tint * vec3(.60, .86, .95), .36) * mix(1., .8, gu) * RECIPROCAL_PI, w = mix(deep * (sunI * .8 + skyI * .75), col, F) + gl * sunI * .34 + ring * skyI * .05; w += vec3(.10, .34, .26) * smoothstep(.10, .42, dot(sl, sl) * 3.) * path * sunI * .05 * (1. - uRain);        // the sun shines through thin crests
-    return mix(w, foam(thick / .8, q) * (sunI + skyI) * RECIPROCAL_PI, thick); }
+    w *= sides(gWake.xy); return mix(w, foam(thick / .8, q) * (sunI + skyI) * RECIPROCAL_PI, thick); }
 `;
 // rivers, ponds and flooded fields: the picture's own silt or green under a sky that hardly moves. k: how much the wind gets hold of it
 const FRESH = `vec3 fresh(vec3 p, vec2 q, vec2 gx, vec2 gy, vec3 up, vec3 ray, vec3 tint, float d, vec3 sunI, vec3 skyI, float k) {
     float gu = gustAt(q), raw = 0.; vec2 sl = vec2(0.); sheet(q, gx, gy, 32., 31., 9., vec2(.985, -.174), .34 * k, sl, raw); sheet(q + 57., gx, gy, 32., 9.7, 4.5, vec2(.766, .643), .30 * k * (.4 + .9 * gu), sl, raw); float s2 = .0006 + .0022 * k + max(0., raw - dot(sl, sl)) * .8;
-    vec3 N = normalize(up - (uE * sl.x + uN * sl.y)), R = reflect(ray, N); R = normalize(R + up * (.03 + sqrt(s2) * .5 + max(0., .02 - dot(R, up)))); float c = clamp(-dot(ray, N), 0., 1.), F = .02 + .80 * pow(1. - c, 5.); vec3 t, col = mood(GetSkyRadiance(p, R, 0., sunDirection, t), R, 0.) * mix(vec3(.86, .97, 1.06), vec3(1.), uRain);
+    sl += gWake.xy; vec3 N = normalize(up - (uE * sl.x + uN * sl.y)), R = reflect(ray, N); R = normalize(R + up * (.03 + sqrt(s2) * .5 + max(0., .02 - dot(R, up)))); float c = clamp(-dot(ray, N), 0., 1.), F = .02 + .80 * pow(1. - c, 5.); vec3 t, col = mood(GetSkyRadiance(p, R, 0., sunDirection, t), R, 0.) * mix(vec3(.86, .97, 1.06), vec3(1.), uRain);
     vec3 h = normalize(sunDirection - ray); float ct = max(dot(h, N), 1e-3), tt = (1. - ct * ct) / (ct * ct), gl = min(exp(-tt / s2) / (3.1416 * s2 * ct * ct * ct * ct) * (.02 + .98 * pow(1. - max(dot(h, -ray), 0.), 5.)) / (4. * max(-dot(ray, up), .08)), 18.);
     float ring = 0.; if (uRain > .3 && d < 220.) { vec2 g = q * .9, id = floor(g), f = fract(g) - .5; float ph = fract(uTime * 1.3 + wh(id + 3.) * 7.); ring = smoothstep(.05, 0., abs(length(f) - ph * .42)) * (1. - ph) * (1. - smoothstep(60., 220., d)); }
-    vec3 body = tint * mix(vec3(.62, .70, .62), vec3(.80, .86, .80), k) * (sunI * .85 + skyI) * RECIPROCAL_PI; return mix(body, col, F) + gl * sunI * .30 + ring * skyI * .05; }
+    vec3 body = tint * mix(vec3(.62, .70, .62), vec3(.80, .86, .80), k) * (sunI * .85 + skyI) * RECIPROCAL_PI; return (mix(body, col, F) + gl * sunI * .30 + ring * skyI * .05) * sides(gWake.xy); }
 `;
 class Air extends AerialPerspectiveEffect {
   constructor(camera) {
@@ -105,21 +109,21 @@ class Air extends AerialPerspectiveEffect {
     for (const [k, v] of Object.entries({ uClear: .3, uRain: 0, uMurk: 0, uE: new THREE.Vector3(1, 0, 0), uN: new THREE.Vector3(0, 1, 0), uO: new THREE.Vector2(), uWind: new THREE.Vector3(3, 0, 3), uSea: null, uSmax: new THREE.Vector2(.3, .5) })) this.uniforms.set(k, new THREE.Uniform(v)); this.uniforms.set('uTime', shared.uTime);
     let f = this.getFragmentShader(); const must = (a, b) => { if (!f.includes(a)) throw new Error('haze shader changed: ' + a.slice(0, 50)); f = f.replaceAll(a, b); };
     must('interleavedGradientNoise(gl_FragCoord.xy) * PI2', '.7');        // turning the cloud shadow's four looks per pixel wove a cloth pattern into flat ground
-    must('vec3 readNormal(', 'float gStands = 0.;\n' + AIR + FRESH + 'vec3 readNormal(');
+    must('vec3 readNormal(', 'float gStands = 0.; vec3 gWake = vec3(0.);\n' + AIR + FRESH + 'vec3 readNormal(');
     must('return diffuse * (sunIrradiance + skyIrradiance);', 'if (gStands > 0.) { vec3 u_ = normalize(positionECEF), k_, s_ = GetSunAndSkyIrradiance(positionECEF, u_, sunDirection, k_); float w_ = .5 - .5 * dot(normal, u_); skyIrradiance = mix(skyIrradiance, vec3(dot(skyIrradiance, vec3(.3, .6, .1))), .35) + (s_ * vec3(1.16, 1., .76) + k_) * vec3(.24, .185, .125) * w_ * (1. - uRain * .8); }      // things that stand up catch warm light from the ground around them\n  return diffuse * (sunIrradiance * mix(vec3(1.16, 1., .76), vec3(.06), uRain) + mix(skyIrradiance, vec3(dot(skyIrradiance, vec3(.3, .6, .1))) * 1.25, uRain));');      // afternoon sun, or 6% of it
     must('radiance = radiance + inscatter;', 'radiance = radiance + mood(inscatter, normalize(positionECEF - vCameraPosition), 0.) * mix(.92, 1., uRain);');
-    must('    outputColor.a = 1.0;\n    #else // SKY', '    outputColor.rgb = mood(outputColor.rgb, rayDirection, 1.) * mix(.90, 1., uRain); outputColor.a = 1.0;\n    #else // SKY');
+    must('    outputColor.a = 1.0;\n    #else // SKY', '    outputColor.rgb = mood(outputColor.rgb, rayDirection, 1.) * mix(.90, 1., uRain); if (inputColor.r > .002) { vec3 k_, s_ = GetSunAndSkyIrradiance(vCameraPosition, normalize(vCameraPosition), sunDirection, k_); outputColor.rgb = mix(outputColor.rgb, (s_ * vec3(1.16, 1.02, .84) + k_) * .27, min(inputColor.r, .92)); } outputColor.a = 1.0;\n    #else // SKY');
     must('outputColor.rgb = outputColor.rgb * (1.0 - overlay.a) + overlay.rgb;', 'outputColor.rgb = outputColor.rgb * (1.0 - overlay.a) + mood(overlay.rgb, normalize(vRayDirection), 0.) * mix(vec3(1.05, 1., .92), vec3(1.25), uRain); if (uMurk > 0.) outputColor.rgb = mix(outputColor.rgb, vec3(.052, .055, .058) * 1.4, uMurk);');
     must('    outputColor = overlay;\n', '    outputColor = vec4(mix(mood(overlay.rgb, normalize(vRayDirection), 0.) * mix(vec3(1.05, 1., .92), vec3(1.25), uRain), vec3(.052, .055, .058) * 1.4, uMurk), 1.);\n');
     must('#if defined(TRANSMITTANCE) || defined(INSCATTER)\n  applyTransmittanceInscatter(positionECEF, shadowLength, radiance);', `float dv = length(viewPosition); vec3 up_ = normalize(positionECEF), skI = vec3(0.), suI = vec3(0.); if (land < .99 || uRain > 0.) { suI = GetSunAndSkyIrradiance(positionECEF, up_, sunDirection, skI) * sunTransmittance * mix(vec3(1.16, 1., .76), vec3(.06), uRain); skI = mix(skI, vec3(dot(skI, vec3(.3, .6, .1))) * 1.25, uRain); }
       vec3 rel = (inverseViewMatrix * vec4(viewPosition, 0.)).xyz; vec2 q_ = uO + vec2(dot(rel, uE), dot(rel, uN)), gx_ = dFdx(q_), gy_ = dFdy(q_);
-      if (land < 0.) radiance = fresh(positionECEF, q_, gx_, gy_, up_, rayDirection, inputColor.rgb, dv, suI, skI, -land);
-      else if (land < .99 && !degenerateNormal) { vec3 wat = sea(positionECEF, q_, gx_, gy_, up_, rayDirection, inputColor.rgb, dv, sunTransmittance, suI, skI); float surf = smoothstep(.08, .30, land) * (1. - smoothstep(.45, .85, land)) * smoothstep(.40, .78, wn(q_ / 13. + uTime * .12) * .55 + .45 * (.5 + .5 * sin(land * 24. - uTime * 1.2))) * (1. - smoothstep(7000., 18000., dv)); radiance = mix(mix(wat, radiance, land), foam(surf, q_) * (suI + skI) * RECIPROCAL_PI, surf * .85); }
+      if (land < 0.) { radiance = fresh(positionECEF, q_, gx_, gy_, up_, rayDirection, inputColor.rgb, dv, suI, skI, -land); radiance = mix(radiance, foam(gWake.z, q_) * vec3(1., .97, .90) * (suI + skI) * RECIPROCAL_PI, gWake.z * .85); }
+      else if (land < .99 && !degenerateNormal) { vec3 wat = sea(positionECEF, q_, gx_, gy_, up_, rayDirection, inputColor.rgb, dv, sunTransmittance, suI, skI); wat = mix(wat, foam(gWake.z, q_) * (suI + skI) * RECIPROCAL_PI, gWake.z * .92); float surf = smoothstep(.08, .30, land) * (1. - smoothstep(.45, .85, land)) * smoothstep(.40, .78, wn(q_ / 13. + uTime * .12) * .55 + .45 * (.5 + .5 * sin(land * 24. - uTime * 1.2))) * (1. - smoothstep(7000., 18000., dv)); radiance = mix(mix(wat, radiance, land), foam(surf, q_) * (suI + skI) * RECIPROCAL_PI, surf * .85); }
       else if (uRain > 0.) { float pud = smoothstep(.45, .75, wn(q_ / 19.) * .6 + wn(q_ / 5.) * .4); radiance = radiance * mix(1., .62, uRain) + (skI * RECIPROCAL_PI) * uRain * (.03 + .5 * pow(1. - max(-dot(rayDirection, up_), 0.), 5.)) * (.35 + .65 * pud); }
       #if defined(TRANSMITTANCE) || defined(INSCATTER)
       applyTransmittanceInscatter(mix(positionECEF, vCameraPosition, uClear), shadowLength, radiance);
       if (uRain > 0.) { vec3 t_, uu = normalize(vCameraPosition), hz = normalize(rayDirection - uu * (dot(rayDirection, uu) - .04)); radiance = mix(radiance, mood(GetSkyRadiance(vCameraPosition, hz, 0., sunDirection, t_), hz, 0.) * 1.15, uRain * (1. - exp(-dv / 6500.))); }`);
-    must('  if (!degenerateNormal) {\n    radiance = getSunSky', '  float land = texture(normalBuffer, uv).a; gStands = step(1.2, land); if (land <= 0.) radiance = vec3(0.); else if (!degenerateNormal) {\n    radiance = getSunSky');          // open sea makes its own light below
+    must('  if (!degenerateNormal) {\n    radiance = getSunSky', '  vec4 raw_ = texture(normalBuffer, uv); float land = raw_.a; if (raw_.z > 2.) { normalECEF = normalize(positionECEF); vec3 b_ = normalECEF * mat3(inverseViewMatrix); gWake = vec3(raw_.xy - b_.xy * .5 - .5, clamp(inputColor.a - 1., 0., 1.)); }        // a boat went by: see life.js\n  gStands = step(1.2, land); if (land <= 0.) radiance = vec3(0.); else if (!degenerateNormal) {\n    radiance = getSunSky');          // open sea makes its own light below
     this.setFragmentShader(f);
   }
 }
@@ -143,7 +147,7 @@ export class World {
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.base = new GBufferPass(this.scene, this.camera); this.air = new Air(this.camera); this.air.normalBuffer = this.base.normals;
     this.veil_ = new Map(Object.entries({ uP: new THREE.Vector4(1, 1), uUp: new THREE.Vector3(0, 1, 0), uSun: new THREE.Vector3(0, .4, -1), uVeil: 1, uGrey: 0 }).map(([k, v]) => [k, new THREE.Uniform(v)]));
-    this.composer.addPass(this.base); this.plain = this.lit(new Veil(this.veil_)); this.composer.addPass(this.plain); this.film = new Film(this.composer, this.camera, this.base); for (const r of RUNWAYS) this.scene.add(runway(r)); this.sample = groundSample(); this.scene.add(this.sample); this.planting = new Planting(this, shared);
+    this.composer.addPass(this.base); this.plain = this.lit(new Veil(this.veil_)); this.composer.addPass(this.plain); this.film = new Film(this.composer, this.camera, this.base); for (const r of RUNWAYS) this.scene.add(runway(r)); this.sample = groundSample(); this.scene.add(this.sample); this.planting = new Planting(this, shared); this.life = new Life(this, shared); this.traffic = new Traffic(this);
   }
   /** Fetch the sky and the sea, build the clouds, compile everything. The start screen is already up while this runs. */
   async start() {
@@ -151,7 +155,7 @@ export class World {
     this.clouds = makeClouds(this.camera, this.air, lut); if (this.sky_) this.setClouds(...this.sky_); await this.clouds.arrived; await this.warm(); this.open = true;
   }
   /** Compile the shaders of the next frames before anybody needs them. */
-  async warm() { const v = this.veil; if (this.main) this.veil = 0; const p = warm(this.r, () => this.composer.render(0)); this.veil = v; await p; if (this.main) { this.veil = 0; this.planting.sample(true); this.composer.render(0); this.composer.render(0); this.planting.sample(false); this.veil = v; this.composer.render(0); }       // Windows finishes the cloud shaders only when they first draw: get that over with now, behind the plain sky
+  async warm() { const v = this.veil; if (this.main) this.veil = 0; const p = warm(this.r, () => this.composer.render(0)); this.veil = v; await p; if (this.main) { this.veil = 0; const all = [this.planting, this.life, this.traffic]; for (const q of all) q.sample(true); this.composer.render(0); this.composer.render(0); for (const q of all) q.sample(false); this.veil = v; this.composer.render(0); }       // Windows finishes the cloud shaders only when they first draw: get that over with now, behind the plain sky
     if (this.sample) { this.scene.remove(this.sample); this.sample = null; } }
   /** 1: plain sky, 0: the world. */
   get veil() { return this.veil_.get('uVeil').value; } set veil(v) { this.veil_.get('uVeil').value = v; const w = !!this.main && v < 1; this.plain.enabled = !w; if (this.main) this.main.enabled = w; }

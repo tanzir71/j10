@@ -76,3 +76,34 @@ const oval = ([h, r, star]) => { const g = new THREE.InstancedBufferGeometry(); 
 /** How many versions each kind has. Small things are gone before they need a far one. */
 export const LEVELS = { banana: 2, hay: 2, boat: 3, road: 1, yard: 2, pond: 2 };
 export function build(kind) { const n = LEVELS[kind] ?? 3, make = SHAPES[kind], lods = Array.from({ length: n }, (_, l) => make(l).done()); return { lods, shade: FLAT.has(kind) ? null : CROWN[kind] ? oval(CROWN[kind]) : make(Math.min(1, n - 1)).done(), soft: !!CROWN[kind] }; }
+
+// ---- boats that move. Bow at +x, keel a little under y = 0
+/** A hull drawn through a row of ribs. L: length, W: beam. gun: height of the side, keel: depth, at t from -1 at the stern to 1 at the bow. band: a painted strip along the top. */
+function hull(s, { L, W, n, gun, keel, full = 2.6, stern = .75, color, band, deck, drop = .25 }) {
+  const rib = (i) => { const t = (i / n) * 2 - 1, w = (W / 2) * (t < 0 ? 1 - (1 - stern) * (-t) ** 2.2 : Math.sqrt(Math.max(0, 1 - t ** full))) + .02, g = gun(t), k = keel(t); return { x: t * L / 2, w, g, k, c: k + (g - k) * .34 }; }, o = { color }, b = { color: band ?? color }, d = { color: deck };
+  for (let i = 0; i < n; i++) { const a = rib(i), e = rib(i + 1); for (const q of [1, -1]) { const P = (r, y, w) => V(r.x, y, q * w), four = (A, B, C, E, m) => (q > 0 ? s.quad(A, B, C, E, m) : s.quad(B, A, E, C, m)), h = (r) => r.g - (r.g - r.c) * .30; four(P(a, a.k, 0), P(e, e.k, 0), P(e, e.c, e.w * .72), P(a, a.c, a.w * .72), o); four(P(a, a.c, a.w * .72), P(e, e.c, e.w * .72), P(e, h(e), e.w * .95), P(a, h(a), a.w * .95), o); four(P(a, h(a), a.w * .95), P(e, h(e), e.w * .95), P(e, e.g, e.w), P(a, a.g, a.w), b); } s.quad(V(a.x, a.g - drop, a.w * .94), V(e.x, e.g - drop, e.w * .94), V(e.x, e.g - drop, -e.w * .94), V(a.x, a.g - drop, -a.w * .94), d); }
+  const a = rib(0); s.quad(V(a.x, a.c, -a.w * .72), V(a.x, a.c, a.w * .72), V(a.x, a.g, a.w), V(a.x, a.g, -a.w), b); return rib;
+}
+const DARKG = { color: 0x2b3438 }, WOOD = { color: 0x7c6248 };
+/** The crescent boat of Cox's Bazar: both ends curl up out of the surf. */
+function moon(l) { const s = S(); hull(s, { L: 10.5, W: 2.5, n: l ? 5 : 12, gun: (t) => .85 + (t > 0 ? 2.5 : 1.7) * Math.abs(t) ** 2.7, keel: (t) => -.35 + (t > 0 ? 2.1 : 1.3) * Math.abs(t) ** 3, full: 2.2, stern: .25, color: 0x2f2a26, band: 0x8c4636, deck: 0x6d5f4e }); if (l) return s; for (const x of [-2.6, -.9, .8, 2.4]) s.box(x - .12, .72, -1.12, x + .12, .84, 1.12, WOOD, 'b'); s.blob([-.1, .85, 0], [1, .42, .75], 1, { color: 0x4d6b5e }).pole(V(-3.4, 1, .3), V(-3.4, 3.1, .3), .05, .04, 4, WOOD); return s; }
+/** A wooden sea trawler with its wheelhouse at the back. Three paint jobs. */
+const trawler = (c, b, roof) => (l) => {
+  const s = S(); hull(s, { L: 16, W: 4.6, n: l ? 5 : 11, gun: (t) => 1.35 + (t > 0 ? 1.75 : .45) * Math.abs(t) ** 2.2, keel: (t) => -.7 + (t > 0 ? 1.3 : .3) * Math.abs(t) ** 4, full: 2.8, stern: .8, color: c, band: b, deck: 0x766a57, drop: .55 });
+  s.box(-6.4, .9, -1.55, -2.4, 3.3, 1.55, { color: 0xd8d3c4 }, 'b').box(-6.9, 3.3, -1.85, -1.9, 3.48, 1.85, { color: roof }); if (l > 1) return s; s.box(-2.42, 2.1, -1.2, -2.36, 2.95, 1.2, DARKG, 'b'); for (const z of [-1.57, 1.52]) s.box(-5.7, 2.1, z, -3, 2.9, z + .05, DARKG, 'b');
+  s.pole(V(1.2, 1, 0), V(1, 8.2, 0), .11, .06, 4, WOOD).pole(V(1.1, 5.4, 0), V(-3.8, 4.2, 0), .06, .05, 3, WOOD); if (l) return s; s.blob([3.6, 1.35, .2], [1.5, .65, 1.1], 1, { color: 0x3f6f86 }).blob([1.1, 1.2, -.8], [.8, .5, .7], 1, { color: 0x9a5a3c }).box(-5.6, 3.48, -.9, -4.4, 3.9, .3, { color: 0x3b5d49 }, 'b'); s.quad(V(.99, 8.1, 0), V(-.5, 8, .1), V(-.5, 7.3, .1), V(1.02, 7.3, 0), { color: 0x0f6a4c }); for (let i = 0; i < 5; i++) s.pole(V(2.6 + i * 1.05, 1.5 + i * .24, 1.72 - i * .2), V(2.6 + i * 1.05, 1.5 + i * .24, 1.95 - i * .2), .32, .32, 7, { color: 0x24282a }); return s;
+};
+/** The long narrow boat of Phang Nga: a tall bow with cloth tied round it, a flat canopy, and an engine on a pole. */
+function longtail(l) {
+  const s = S(); hull(s, { L: 11.5, W: 1.75, n: l ? 5 : 12, gun: (t) => .62 + (t > 0 ? 1.95 * t ** 3.4 : .25 * t * t), keel: (t) => -.25 + (t > 0 ? 1.7 * t ** 4.5 : .1), full: 2.4, stern: .7, color: 0x6b3f27, band: 0x8d5a34, deck: 0xa07e55, drop: .2 }); s.box(-3.4, 2.15, -.95, 1.9, 2.24, .95, { color: 0xc9bb93 }); if (l > 1) return s;
+  for (const x of [-3.2, -.8, 1.7]) for (const z of [-.72, .72]) s.pole(V(x, .55, z), V(x, 2.15, z), .035, .035, 3, WOOD); s.pole(V(-4.9, 1.15, 0), V(-9, -.35, .2), .05, .035, 3, { color: 0x55595a }).box(-5.3, .9, -.28, -4.4, 1.45, .28, { color: 0x4a6a7a }); s.box(5.02, 1.9, -.14, 5.28, 2.12, .14, { color: 0xb83a2e }).box(5.05, 2.12, -.13, 5.32, 2.3, .13, { color: 0xd2a93a }).box(5.08, 2.3, -.12, 5.36, 2.46, .12, { color: 0x2f6f9a }).box(5.0, 1.2, -.05, 5.1, 1.95, .05, { color: 0xb83a2e }, 'b'); return s;
+}
+/** A river launch: three open decks, a wheelhouse and one funnel. */
+function launch(l) {
+  const s = S(), white = { color: 0xd9d5c8 }, dark = { color: 0x353b3c }, L = 58; hull(s, { L, W: 11, n: l ? 6 : 14, gun: (t) => 2.1 + (t > 0 ? 1.5 * t ** 3 : .2 * t * t), keel: () => -1.2, full: 3.4, stern: .86, color: 0x7d3328, band: 0x2e5a4a, deck: 0x8d8a80, drop: .2 });
+  [[-27, 20, 5.2], [-26, 16, 5], [-25, 11, 4.7]].forEach(([a, b, w], i) => { const y = 2 + i * 2.9; s.box(a + .8, y, -w + .9, b - .8, y + 2.7, w - .9, dark, 'tb'); s.box(a, y + 2.66, -w, b, y + 2.9, w, white); s.box(a, y + .02, -w, b, y + .95, -w + .08, i === 1 ? { color: 0xb9b5a8 } : white).box(a, y + .02, w - .08, b, y + .95, w, i === 1 ? { color: 0xb9b5a8 } : white); if (l < 1) for (let k = 0; k <= 11; k++) for (const z of [-w + .06, w - .06]) s.box(a + .3 + ((b - a - .6) * k) / 11 - .07, y + .9, z - .05, a + .3 + ((b - a - .6) * k) / 11 + .07, y + 2.7, z + .05, white, 'tb'); });
+  s.box(4.5, 10.7, -2.6, 9, 13, 2.6, white, 'b').box(8.98, 11.6, -2.3, 9.04, 12.6, 2.3, dark, 'b').box(4, 13, -3, 9.7, 13.2, 3, { color: 0x2e5a4a }).pole(V(-15, 10.7, 0), V(-15.6, 15, 0), 1.25, 1.1, l ? 6 : 12, { color: 0xb0452f }).pole(V(-15.6, 15, 0), V(-15.7, 15.7, 0), 1.14, 1.12, l ? 6 : 12, dark); if (l) return s; s.pole(V(6, 13.2, 0), V(6, 18, 0), .12, .06, 4, dark); for (const x of [-22, -19, -8, -5]) s.box(x, 10.7, -3.6, x + 2, 11.7, -2.6, { color: 0xc4622e }).box(x, 10.7, 2.6, x + 2, 11.7, 3.6, { color: 0xc4622e }); return s;
+}
+const YARD = { moon, trawler: trawler(0x27566b, 0xc2a052, 0x9a4b38), trawler2: trawler(0x7e2f28, 0xd8d2c2, 0x2f6b58), trawler3: trawler(0x2c5a43, 0xa8563c, 0xbfb8a6), longtail, launch };
+/** One boat at three levels of detail, and the outline that casts its shadow. */
+export const FLEET = Object.keys(YARD); export const boatyard = (kind) => ({ lods: [0, 1, 2].map((l) => YARD[kind](l).done()), shade: YARD[kind](2).done() });

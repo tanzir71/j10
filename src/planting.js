@@ -19,7 +19,7 @@ const DEPTH = `#if defined(USE_LOGARITHMIC_DEPTH_BUFFER)\ngl_FragDepth = log2(vF
 // quick: depth is worked out at the corners, so a wall or a tree hidden behind another is thrown away before its colour is. Good for anything small next to its distance. Flat things lying on the ground need the exact kind.
 const BIAS = '(m > 4.5 && m < 6.5 ? .9965 : m == 9. ? .9955 : m == 10. ? .9945 : 1.)';
 // Plants and buildings each get a program with only their own half in it. A program that never cuts holes lets the card skip hidden walls sooner.
-const things = (part) => new THREE.ShaderMaterial({
+export const things = (part) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide, defines: part ? { QUICK: 1, [part]: 1 } : {},
   vertexShader: `${PLACE} attribute vec4 aCol; varying vec3 vN; varying vec3 vP; varying vec3 vL; varying vec3 vC; varying vec3 vPic; varying vec4 vI; varying vec3 vEye; varying float vSeed; varying float vNear; varying vec3 vUp;
     #include <common>
@@ -90,7 +90,7 @@ const things = (part) => new THREE.ShaderMaterial({
       #endif
     }`,
 });
-const shades = () => new THREE.ShaderMaterial({
+export const shades = () => new THREE.ShaderMaterial({
   side: THREE.FrontSide, transparent: true, depthWrite: false,
   vertexShader: `${PLACE} uniform vec3 uSun; varying vec3 vQ;
     #include <common>
@@ -112,7 +112,7 @@ const shades = () => new THREE.ShaderMaterial({
 });
 
 const EXACT = new Set(['pond', 'yard', 'road', 'karst', 'karst2', 'kiln']), GREEN = new Set(['round', 'rain', 'palm', 'bamboo', 'banana', 'pine']), NEAR = [250, 1000], REACH = 6000, Z = 13, _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3();
-class Bin {                                               // one shape at one detail level: a list that grows when it has to
+export class Bin {                                               // one shape at one detail level: a list that grows when it has to
   constructor(shape, material, name) { this.shape = shape; this.count = 0; this.mesh = new THREE.Mesh(shape, material); this.mesh.frustumCulled = false; this.mesh.name = name; this.mesh.visible = false; this.shadow = null; this.room(512); }
   room(n) { this.cap = n; this.data = new Float32Array(n * SIZE); this.buf = new THREE.InstancedInterleavedBuffer(this.data, SIZE, 1); this.buf.setUsage(THREE.DynamicDrawUsage); for (const s of [this.shape, this.shadow?.geometry]) if (s) this.dress(s); }
   dress(g) { g.setAttribute('iA', new THREE.InterleavedBufferAttribute(this.buf, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(this.buf, 4, 4)); g.setAttribute('iC', new THREE.InterleavedBufferAttribute(this.buf, 1, 8)); }

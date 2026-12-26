@@ -66,6 +66,27 @@ Changed from the plan:
 
 Not checked: any other laptop, any phone, Firefox and Safari.
 
+## Milestone 3: not alone in the sky. Done 26 December 2026
+
+**You can now** fly with a second jet on your right and see life below. The wingman is on from the start. Try Saint Martin's for the boats, and drop to 40 m over the fields west of Dhaka for the birds.
+
+- A wingman of the other type. He does what you did two seconds ago, banks and pulls on his own, joins after take-off above 140 m and leaves when your wheels come down. The switch is in the pause screen.
+- Airliners with contrails on 14 routes to Dhaka and Bangkok, by the clock, so the same time of day shows the same traffic.
+- Fishing boats, launches on the Meghna and longtails, each with a wake worked out from its real length and speed.
+- Egrets and kites low over the delta. They swing out of your path.
+
+Changed from the plan:
+
+- The wingman sits on your right and a little ahead of you, not behind. Behind, the camera would never show him.
+- The Yak-130 stops at Mach 0.90, so as your wingman he falls back when you go supersonic and catches up when you slow down. If he is out of sight for five seconds he joins again from behind.
+- Boats also work off Havelock and in the river mouth north of Cox's Bazar.
+- The birds are a quarter larger than life. At real size nobody sees them at 400 km/h.
+- Foam is whiter and cooler everywhere, surf and whitecaps included. It looked like sand.
+- The airlines (Shimul Air, Kadam, Nilgai Air) are invented. The cities are real.
+- You cannot hit the wingman, a boat, an airliner or a bird.
+
+Not checked: speed with nothing else running. Another project was busy on the same machine the whole time, so frame times could not be measured fairly.
+
 ## Next
 
-Milestone 3, not alone in the sky.
+Milestone 4, routes and a logbook.

@@ -28,10 +28,23 @@ export const STARTS = [
   { id: 'krakatau', name: 'Krakatau', where: 'Sunda Strait, Indonesia', kind: 'air', at: [-6.24, 105.30], alt: 1500, spd: 210, hdg: 42, to: 'krakatau', clear: .3, cloud: .26, wind: [280, 7], wet: [170, 10] },
 ];
 
+// Boats at work. at, km: where and how far around. n: how many. mix: which kinds, and what share of them.
+export const WATERS = [
+  { id: 'coxs', at: [21.40, 91.86], km: 9, n: 30, mix: [['moon', .4], ['trawler', .6]] }, { id: 'bakkhali', at: [21.53, 91.90], km: 5, n: 14, mix: [['moon', .6], ['trawler', .4]] },
+  { id: 'martins', at: [20.68, 92.30], km: 10, n: 34, mix: [['trawler', .6], ['moon', .4]] }, { id: 'phangnga', at: [8.17, 98.50], km: 12, n: 40, mix: [['longtail', .85], ['trawler', .15]] }, { id: 'havelock', at: [12.04, 92.94], km: 8, n: 12, mix: [['trawler', .5], ['longtail', .5]] },
+];
+/** The launch route down the Meghna, Munshiganj to Chandpur and the estuary. Kept to the middle of the river, at least 350 m from either bank in the height tiles. */
+export const MEGHNA = [[23.5703, 90.5775], [23.5432, 90.5809], [23.4582, 90.5816], [23.4116, 90.585], [23.4009, 90.5905], [23.3656, 90.5994], [23.346, 90.6008], [23.3252, 90.6063], [23.2981, 90.6248], [23.2811, 90.6434], [23.2521, 90.6434], [23.2388, 90.629], [23.1921, 90.629], [23.0924, 90.6262], [23.0462, 90.6331], [22.9622, 90.6365], [22.9546, 90.6303], [22.8888, 90.6303], [22.7604, 90.7697]];
+// Airliners high up. The cities are real, the airlines are invented. Traffic runs both ways on every line.
+const CITY = { dhaka: [23.843, 90.398], bangkok: [13.69, 100.75], kathmandu: [27.697, 85.359], kolkata: [22.654, 88.447], delhi: [28.556, 77.1], singapore: [1.36, 103.99], lumpur: [2.746, 101.71], jakarta: [-6.126, 106.656], colombo: [7.18, 79.884], phuket: [8.113, 98.317], yangon: [16.907, 96.133], guwahati: [26.106, 91.586], paro: [27.403, 89.426], padang: [-.787, 100.281] };
+export const LINES = [['kathmandu', 'dhaka', .12], ['paro', 'dhaka', .3], ['delhi', 'dhaka', .62], ['paro', 'bangkok', .4], ['kathmandu', 'bangkok', .06], ['kolkata', 'bangkok', .55], ['colombo', 'bangkok', .10], ['phuket', 'bangkok', .7], ['singapore', 'dhaka', .33], ['lumpur', 'dhaka', .48], ['jakarta', 'dhaka', .03], ['jakarta', 'bangkok', .02], ['padang', 'bangkok', .2], ['yangon', 'dhaka', .85]].map(([a, b, phase]) => ({ from: CITY[a], to: CITY[b], phase }));
+
 const R = 6371000, D = Math.PI / 180;
 export function bearing([a, b], [c, d]) { const y = Math.sin((d - b) * D) * Math.cos(c * D), x = Math.cos(a * D) * Math.sin(c * D) - Math.sin(a * D) * Math.cos(c * D) * Math.cos((d - b) * D); return (Math.atan2(y, x) / D + 360) % 360; }
 export function distance([a, b], [c, d]) { const h = Math.sin((c - a) * D / 2) ** 2 + Math.cos(a * D) * Math.cos(c * D) * Math.sin((d - b) * D / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
 export function offset([a, b], brg, m) { return [a + (m * Math.cos(brg * D)) / R / D, b + (m * Math.sin(brg * D)) / (R * Math.cos(a * D)) / D]; }
+/** A point on the shortest way from one place to another, f from 0 to 1. */
+export function between([a, b], [c, d], f) { const g = distance([a, b], [c, d]) / R, p = Math.sin((1 - f) * g) / Math.sin(g), q = Math.sin(f * g) / Math.sin(g), x = p * Math.cos(a * D) * Math.cos(b * D) + q * Math.cos(c * D) * Math.cos(d * D), y = p * Math.cos(a * D) * Math.sin(b * D) + q * Math.cos(c * D) * Math.sin(d * D), z = p * Math.sin(a * D) + q * Math.sin(c * D); return [Math.atan2(z, Math.hypot(x, y)) / D, Math.atan2(y, x) / D]; }
 export const target = (id) => { const s = SIGHTS.find((x) => x.id === id); if (s) return s; const r = RUNWAYS.find((x) => x.id === id); return r && { id, name: r.name, at: r.le, h: r.elev, runway: r }; };
 /** Position on a runway: metres along from the first threshold and across, or null when off it by more than the margin. */
 export function onRunway(at, margin = 0) {

@@ -13,7 +13,7 @@ import { SHOTS } from './shots.js';
 
 const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), shot = SHOTS[q.get('shot')] ?? null, STEP = 1 / 120;
 const saved = (() => { try { return JSON.parse(localStorage.getItem('shongkhochil') || '{}'); } catch { return {}; } })();
-const opt = { jet: 'j10c', start: 'north', sky: 'fair', detail: 'medium', motion: 1, lens: 1, drops: 1, grain: 1, clear: .62, far: 1, sway: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, vol: .7, units: 'kt', mouse: 'look', soft: 1, ...(shot ? { jet: shot.jet, start: shot.start, clear: STARTS.find((x) => x.id === shot.start).clear, sky: shot.sky ?? 'fair' } : saved) };
+const opt = { jet: 'j10c', start: 'north', sky: 'fair', detail: 'medium', motion: 1, lens: 1, drops: 1, grain: 1, clear: .62, far: 1, sway: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, wing: 1, vol: .7, units: 'kt', mouse: 'look', soft: 1, ...(shot ? { jet: shot.jet, start: shot.start, clear: STARTS.find((x) => x.id === shot.start).clear, sky: shot.sky ?? 'fair' } : saved) };
 const save = () => { if (!shot) try { localStorage.setItem('shongkhochil', JSON.stringify(opt)); } catch { /* storage is off: play on */ } };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), logarithmicDepthBuffer: true, antialias: false, stencil: false, powerPreference: 'high-performance' });
@@ -21,11 +21,12 @@ renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; r
 const world = new World(renderer), view = new View(renderer, world), hud = new Hud($('#hud')), sound = new Sound(), frame = new THREE.Matrix4();
 let s = new Jet(JETS.j10c), at = [23.8, 90.4], nav = null, mode = 'loading', acc = 0, last = 0, trail = [], trailT = 0, gearTo = 0, flapTo = 0, td = null, tdT = 0, agl = 1000, mapT = 0, wind = windFrom(300, 6), sunAt = { az: 260, el: 25 };
 
+const clock = shot ? shot.clock ?? 4000 : (Date.now() / 1000) % 86400;       // boats and airliners go by the time of day
 let lens = 1;
 const DETAIL = { low: { px: 1, world: .72, err: 5, cloud: 'low', part: .5, plants: .55, steps: 12, n: 6, drops: 7000, mb: 260 }, medium: { px: 1.1, world: .84, err: 2.5, cloud: 'low', part: .55, plants: 1, steps: 12, n: 10, drops: 14000, mb: 330 }, high: { px: 2, world: 1, err: 1.5, cloud: 'medium', part: 1, plants: 1, steps: 40, n: 16, drops: 21000, mb: 480 } };
 function look() {
   const d = DETAIL[opt.detail], wet = opt.sky === 'rain', f = world.film; world.rain = wet ? 1 : 0; world.tiles.errorTarget = d.err; world.setClear(opt.clear); world.setSun(at[0], at[1], sunAt); world.setClouds(d.cloud, wet ? .74 : .26, d.part, d.steps); world.setMemory(d.mb); world.planting.amount = d.plants;
-  f.motion = opt.motion; f.blur.samples = d.n; lens = opt.lens && opt.detail !== 'low' ? 1 : 0; f.u(f.print, { uGrain: opt.grain ? .022 : 0 }); view.fx.drops = d.drops; view.far = opt.far; view.life = opt.sway; sound.vol = opt.vol; hud.units = opt.units; input.mouseFly = opt.mouse === 'fly'; size();
+  f.motion = opt.motion; f.blur.samples = d.n; lens = opt.lens && opt.detail !== 'low' ? 1 : 0; f.u(f.print, { uGrain: opt.grain ? .022 : 0 }); view.fx.drops = d.drops; view.far = opt.far; view.life = opt.sway; view.wing.on = !!opt.wing; sound.vol = opt.vol; hud.units = opt.units; input.mouseFly = opt.mouse === 'fly'; size();
 }
 function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, DETAIL[opt.detail].px) * (opt.detail === 'low' ? opt.soft : 1); renderer.setPixelRatio(d); renderer.setSize(w, h, false); world.setSize(w, h, DETAIL[opt.detail].world); view.setSize(w, h); hud.size(w, h, Math.min(2, devicePixelRatio)); }
 addEventListener('resize', size);
@@ -59,7 +60,7 @@ async function begin(from) {
   else { at = [w.lat ?? w.at[0], w.lon ?? w.at[1]]; s.trim(w.alt, w.spd, w.hdg * DEG, 0, (w.bank ?? 0) * DEG); input.lever = s.j.wet ? .52 : .78; input.ab = 0; s.core = input.lever; gearTo = 0; }
   s.step(1e-4); if (shot) { if (shot.bank) s.n = shot.n ?? 1 / Math.cos(shot.bank * DEG); if (shot.ab || shot.power) { s.ab = shot.ab ?? 0; s.core = 1; input.lever = 1; } if (shot.look) [view.look.yaw, view.look.pitch] = [view.look.ty, view.look.tp] = shot.look; if (shot.lift) { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he); at = offset(r.le, h, 1250); s.trim(r.elev + shot.lift, 88, h * DEG, 9 * DEG); s.gear = 1; s.step(1e-4); } }
   { const st = STARTS.find((x) => x.id === opt.start), [f, v] = opt.sky === 'rain' ? w.wet ?? st.wet : w.wind ?? st.wind; wind = windFrom(f, v); sunAt = sunFor(w.kind === 'air' ? w.hdg : s.hdg / DEG); }
-  world.film.cut(); look(); view.mode = shot && !shot.circle ? 'chase' : 'circle'; view.still = !!shot; Object.assign(view.orbit, shot?.circle ?? { yaw: -.9, pitch: .08, dist: 25 }); if (mode === 'loading' && !first) view.mode = 'chase';
+  view.wing.reset(w.kind !== 'runway' && w.kind !== 'final'); world.film.cut(); look(); view.mode = shot && !shot.circle ? 'chase' : 'circle'; view.still = !!shot; Object.assign(view.orbit, shot?.circle ?? { yaw: -.9, pitch: .08, dist: 25 }); if (mode === 'loading' && !first) view.mode = 'chase';
   const far = first || distance(was, at) > 3000; there = seen = false; still_ = 0; since = performance.now(); if (far) world.veil = first ? 1 : Math.max(world.veil, .01); first = false; landed = new Promise((ok) => { arrive = ok; }); arrive.w = w; return landed;
 }
 /** Has the ground arrived? Asked once a frame. */
@@ -94,14 +95,14 @@ const tune = {
 function draw(dt) {
   settle(); { const to = there || (seen && mode === 'start') ? 0 : world.veil > 0 ? 1 : 0; world.veil = clamp(world.veil + clamp(to - world.veil, -dt / .9, dt / .3), 0, 1); }
   view.shift = ui.open === 'start' && innerWidth > 900 ? 196 : 0; world.setAir(at[0], at[1], s.p[1], wind); world.exposure = 13 + 10 * world.wet; { const f = world.film; const still = view.mode === 'circle' ? 2.6 : 1; f.u(f.blur, { uBack: view.mode === 'circle' ? .4 : 0, uFarPx: lens * still, uNearPx: lens * 2 * Math.min(1.5, still) }); f.u(f.print, { uWet: world.wet, uDrops: opt.drops * world.wet * .8 }); }
-  world.frameAt(at[0], at[1], s.p[1], frame); view.update(s, dt, frame, input); world.planting.update(dt, at[0], at[1], agl, wind, world.wet); slopeLights(world); renderer.info.reset(); world.render(dt);
+  world.frameAt(at[0], at[1], s.p[1], frame); view.at = at; view.flying = mode === 'fly' || mode === 'pause' || (!!shot && !!shot.wing); view.update(s, dt, frame, input); world.planting.update(dt, at[0], at[1], agl, wind, world.wet); world.life.eager = mode !== 'fly'; world.life.update(dt, s, at, agl, world.wet, world.time + clock); world.traffic.update(at, world.time + clock, view.camera.fov); slopeLights(world); renderer.info.reset(); world.render(dt);
   if (mode === 'fly' || (shot && (!shot.ui || shot.ui === 'landing'))) { hud.draw(s, view, nav, at, agl); if ((mapT -= dt) <= 0 || shot) { mapT = .15; ui.flightData({ s, at, nav, trail, opt, wind }); } } else hud.clear();
 }
 function loop(t) { const ms = t - last, dt = clamp(ms / 1000, 0, .1); last = t; if (mode === 'fly') { sim(dt); tune.add(ms); } else if (mode === 'start') { if (there && world.veil === 0) world.peek(frame, s.hdg); view.orbit.t = (view.orbit.t ?? 0) + dt; view.orbit.yaw = -.9 + .45 * Math.sin(view.orbit.t * .06); } if (ui.open !== 'map' || !there) draw(mode === 'fly' || mode === 'start' || mode === 'loading' ? dt : 0); sound.update(s, mode === 'fly', world.wet); requestAnimationFrame(loop); }
 
 window.GAME = { hud, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
 await Promise.all([document.fonts.load('14px "B612 Mono"'), document.fonts.load('14px B612'), document.fonts.load('700 14px B612')]);
-const ready = begin(); await view.setJet(opt.jet); await world.warm();
+const ready = begin(); await view.setJet(opt.jet); if (shot?.wing) await view.preload(opt.jet === 'j10c' ? 'yak130' : 'j10c'); await world.warm();
 if (shot) {
   world.start(); let done = false; ready.then(() => { done = true; }); while (!done) { world.setAir(at[0], at[1], s.p[1], wind); world.frameAt(at[0], at[1], s.p[1], frame); view.update(s, 1 / 60, frame, input); agl = s.p[1] - under(); world.planting.update(.05, at[0], at[1], agl, wind, world.wet); world.tiles.update(); settle(); await new Promise((r) => setTimeout(r, 30)); } world.veil = 0; view.mode = shot.circle ? 'circle' : 'chase';
   const d = Object.assign(opt, { jet: shot.jet, start: shot.start }); mode = 'shot'; const data = { start: d, map: { at, hdg: s.hdg, nav, back: 'resume', trail: [] }, pause: { opt: d }, controls: { back: 'back' }, credits: { back: 'back' }, landing: { td: { sink: 1.8, x: 342, y: 3, ias: 104 * KT, name: "Cox's Bazar, runway 17" }, units: 'kt' }, crash: { why: 'You met the sea.' } }; ui.focus = shot.focus; ui.preset = shot.preset;
