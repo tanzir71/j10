@@ -69,7 +69,7 @@ Each milestone ends with a push to `main` and a line in `handover/STATUS.md`.
 - [x] Every screen matches its picture in `handover/screens/`
 - [x] Warm land, cool water in every afternoon picture. Under 1% pure white
 - [x] 60 fps on a laptop. Counted on an RTX 3060, worked out for a built-in Radeon because another program was using it. Numbers in `STATUS.md`
-- [ ] 30 fps or more on a mid-range phone. **Open:** 40 to 53 with the phone settings and a processor slowed 3 times, but no real phone was tried. Open the link with `?fps` on one
+- [ ] 30 fps or more on a mid-range phone. **Not measured:** there is no phone to hand for now (26 December 2026). With the phone settings on a computer it holds 41 to 60 with the processor slowed 3 times. To close it, open the link with `?fps` on a phone
 - [x] Twenty minutes of flying without memory growing past the limit
 - [x] With Mapterhorn blocked, heights still load from the backup
 - [x] Offline, the page says so in plain words instead of showing an empty Earth

@@ -157,7 +157,7 @@ Changed from the plan:
 
 ## Milestone 7: test everything. Done 26 December 2026
 
-**You can now** trust it: every start, both jets, both skies and every screen were flown or opened, and what was wrong is fixed. Every check passes except one half of the speed check: no real phone has been tried.
+**You can now** trust it: every start, both jets, both skies and every screen were flown or opened, and what was wrong is fixed. Every check passes except one, which is **not measured**: 30 frames a second on a real phone. There is no phone to hand for now, so it stays open.
 
 Checked on this computer in Chrome:
 
@@ -196,7 +196,7 @@ After the first real flights:
 
 What could not be tested here:
 
-- **Frames a second on a real phone.** See the table below. Open the link with `?fps` at the end on a phone and fly for a minute: the first number is the last second, the second the whole flight. The target is 30.
+- **Frames a second on a real phone: not measured.** See the table below for what a computer can say about it. Open the link with `?fps` at the end on a phone and fly for a minute: the first number is the last second, the second the whole flight. The target is 30.
 - A real phone, another laptop, Firefox and Safari.
 - How it sounds and how it feels in the hand. Both need a person.
 
@@ -212,6 +212,9 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 | The milestone 1 build in the same test | 10.3 to 13 ms, 95% under 15.1 | |
 | Phone settings, processor 3 times slower | 53, 48 and 40 fps (north, Dhaka, Cox's Bazar). Before: 45, 41 and 34 | 30 |
 | Phone settings, processor 4 times slower | 36, 33 and 28. Before: 31, 29 and 24 | 30 |
+| After the speed keys became quick: phone settings, processor 3 times slower, two runs each | north 60 and 45, Cox's Bazar 41 and 49. The build before in the same test: 57 and 49, 48 and 47 | 30 |
+| The same build, phone settings on the Radeon, full processor, speeding up and braking all the time | north 121 and 108, Cox's Bazar 93 and 104. The build before: 115 and 130, 107 and 95 | 30 |
+| A real phone | **not measured** | 30 |
 
 - The graphics work has not grown since milestone 1. The processor work has, by 1 to 3 ms a frame. It is spread over everything that is drawn, and a laptop has room for it. A phone has less, so three things were cut, about 4 ms a frame in the hardest test. On Low the ground is chosen every third frame, or at once when you turn. The wingman is no longer drawn into the shadow picture, where he never showed. Boats that have already passed their check and far airliners do less each frame.
 - Cox's Bazar is still just under 30 in the hardest test. What is left there is about 165 draw calls.
@@ -222,4 +225,4 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 
 ## Next
 
-All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The first three need a person: open the link on a phone, listen on headphones, and fly it.
+All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.
