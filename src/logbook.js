@@ -4,10 +4,13 @@ import { IDS, PLANES } from './planes.js';
 const KEY = 'shongkhochil-log';
 export const hours = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 export class Logbook {
-  constructor(live = true) { this.live = live; this.now = null; this.b = { flights: [], seen: {} }; if (live) try { const b = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(b?.flights)) this.b = { flights: b.flights, seen: b.seen ?? {} }; } catch { /* storage is off, or the note is damaged: start a clean page */ } }
+  constructor(live = true) { this.live = live; this.now = null; this.b = { flights: [], seen: {} }; if (live) try { const b = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(b?.flights)) this.b = { flights: b.flights, seen: b.seen ?? {}, spots: b.spots ?? {} }; } catch { /* storage is off, or the note is damaged: start a clean page */ } }
   save() { if (this.live) try { localStorage.setItem(KEY, JSON.stringify(this.b)); } catch { /* full or off: the flight still counts until you leave */ } }
-  /** from: what the flight started as. The line goes into the book after 20 seconds in the air. */
-  begin(jet, from) { this.end(); this.now = { day: Date.now(), jet, from, air: 0, landings: [], seen: [] }; this.t = 0; }
+  /** Points for a landing on the mark. k: the mark and the plane. */
+  best(k) { return this.b.spots?.[k] ?? 0; }
+  spot(k, n) { const was = this.best(k); if (n > was) { (this.b.spots ??= {})[k] = n; this.save(); } return { was, best: Math.max(n, was) }; }
+  /** quick: tries at the same thing within half an hour share one line. from: what the flight started as. The line goes into the book after 20 seconds in the air. */
+  begin(jet, from, quick) { this.end(); const last = this.b.flights.at(-1); if (quick && last?.from === from && last.jet === jet && Date.now() - last.day - last.air * 1000 < 18e5) { this.now = last; delete last.crash; this.t = 0; return; } this.now = { day: Date.now(), jet, from, air: 0, landings: [], seen: [] }; this.t = 0; }
   end() { if (this.now?.kept) this.save(); this.now = null; }
   /** Called a few times a second while flying. A place counts once you are close enough to know it. */
   tick(dt, s, at) {

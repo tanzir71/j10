@@ -175,6 +175,8 @@ export class World {
   setAir(lat, lon, h, wind) { h -= this.deck; const c = this.clouds; if (c && (c.deck ?? 0) !== this.deck) { c.deck = this.deck; c.cloudLayers[0].altitude = 750 + this.deck; c.cloudLayers[1].altitude = 1000 + this.deck; } const s = (a, b) => smooth(a, b, h), u = this.air.uniforms, m = this.frameAt(lat, lon, 0), e = m.elements; this.wet = this.rain * (1 - s(1500, 2700)); u.get('uRain').value = this.wet; u.get('uMurk').value = this.rain * s(900, 1500) * (1 - s(1900, 2700)) * .96; u.get('uE').value.set(e[0], e[1], e[2]); u.get('uN').value.set(-e[8], -e[9], -e[10]); this.local = [(lon * 111320 * Math.cos(lat * D)) % 40000, (lat * 110574) % 40000]; u.get('uO').value.set(...this.local); u.get('uWind').value.set(wind.x, -wind.z, wind.speed); }
   /** One number for the whole picture. Do not use renderer.toneMappingExposure: effect passes pick it up unreliably. */
   get exposure() { return this.film.exposure.uniforms.get('uE').value; } set exposure(v) { this.film.exposure.uniforms.get('uE').value = v; }
+  /** Paint a flight's green mark on its runway, and take the last one away. */
+  mark(w) { for (const g of this.scene.children) if (g.userData.r) g.userData.mark(w.spot && g.userData.r.id === w.rwy ? w.spot : 0, w.end ? -1 : 1); }
   /** Ground kept in memory, in megabytes. */
   setMemory(mb) { const c = this.tiles.lruCache; c.maxBytesSize = mb * 2 ** 20; c.minBytesSize = mb * .72 * 2 ** 20; }
   /** Fetch the ground straight ahead as well, before the flight starts. m: the jet's axes to Earth-centred metres, heading in radians. No arguments: stop. */
@@ -239,6 +241,8 @@ function runway(r) {
   for (const [o, dir] of [[0, 1], [r.len, -1]]) { const at = (a, w, b, l) => bar(a, w, dir > 0 ? o + b : o - b - l, l), k = r.wid / 2; for (let i = 0; i < 6; i++) for (const s of [-1, 1]) at(s * (3 + i * (k - 5) / 6) - .9, 1.8, 6, 30); for (const s of [-1, 1]) { at(s * 11 - 3, 6, 300, 45); for (const q of [150, 450]) at(s * 11 - 2.7, 1.8, q, 22), at(s * 11 + .9, 1.8, q, 22); }
     x.save(); x.translate(X(0), Y(dir > 0 ? o + 58 : o - 58)); if (dir < 0) x.rotate(Math.PI); x.scale(sx, sy); x.font = 'bold 18px B612, sans-serif'; x.textAlign = 'center'; x.scale(1, 1.1); x.fillText(r.no[dir > 0 ? 0 : 1], 0, 7); x.restore(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; const m = new THREE.Mesh(new THREE.PlaneGeometry(wid, r.len + 120, 1, 40), solid({ map: t }, nearer, 'strip')); m.position.z = .12; g.add(m);
+  /** The green mark to land on: at metres from the threshold you come over, dir -1 from the far end. Nothing takes it away. */
+  g.userData.mark = (o, dir) => { const u = g.userData; if (!o && !u.clean) return; if (u.clean) x.drawImage(u.clean, 0, 0); else { u.clean = document.createElement('canvas'); u.clean.width = W; u.clean.height = H; u.clean.getContext('2d').drawImage(c, 0, 0); } if (o) { const m = dir > 0 ? o : r.len - o, k = r.wid / 2 - 2; x.fillStyle = '#ecebe2'; bar(-k, 2 * k, m - 9, 18); x.fillStyle = '#1d7a4b'; bar(-k + 1, 2 * k - 2, m - 7, 14); } t.needsUpdate = true; };
   g.userData.papi = []; const box = new THREE.BoxGeometry(1.6, .8, .8);
   for (const [o, dir] of [[300, 1], [r.len - 300, -1]]) for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(box, solid({ color: '#fff' }, null, 'solid')); b.position.set(-dir * (r.wid / 2 + 15 + i * 9), o - r.len / 2, 1); b.userData.papi = { o, dir, limit: [3.5, 3.17, 2.83, 2.5][i] }; g.add(b); g.userData.papi.push(b); }
   g.userData.r = r; g.traverse((q) => { q.frustumCulled = false; }); return g;

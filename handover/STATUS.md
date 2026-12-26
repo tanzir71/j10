@@ -287,6 +287,21 @@ Flown from end to end by a script in the J-10C, clear and in rain, 58 fps at med
 
 Not checked: how hard it is for a person, and a real phone.
 
+## Landings on a mark. 26 December 2026
+
+**You can now** pick **Landings** on the start screen: five approaches that start 3.5 km out with the wheels down. Put the wheels on the green mark. A card gives points out of 100 (mark 40, centre line 30, sink rate 30) and shows the runway from above with your touchdown, and the earlier ones, as dots. **Try again** (or `Enter`, or `Backspace` in the air) puts you back on the approach in 0.1 s here.
+
+- Cox's Bazar in light wind, Jashore with wind from the right, Sylhet with wind from the left, Saidpur (short, 30 m wide), and Cox's Bazar from the south with the wind behind you. The wind never changes, so two tries can be compared. All four planes can fly all five.
+- The best result per plane is kept in this browser and stands in the list.
+- After touchdown the plane brakes by itself, so you can read the card. A crash puts you back on the approach.
+- Tries at the same landing within half an hour share one line in the logbook.
+- No low approaches at Dhaka or Chattogram on purpose: both had real air crashes.
+- A script landed on all five: 55 to 97 points. `npm run fly` now also flies into the rock in the gorge and back, and one landing on a mark.
+
+Changed from the idea in the report: nothing locked and no medals. The points sit on the card and in the list only.
+
+Not checked: whether the points feel fair to a person.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.
