@@ -16,12 +16,12 @@ export const SIGHTS = [
   { id: 'phiphi', name: 'Phi Phi', at: [7.74, 98.77], h: 300 }, { id: 'langkawi', name: 'Langkawi', at: [6.369, 99.819], h: 874 }, { id: 'toba', name: 'Lake Toba', at: [2.75, 98.75], h: 907 },
   { id: 'adams', name: "Adam's Peak", at: [6.81, 80.499], h: 2243 }, { id: 'male', name: 'Malé', at: [4.175, 73.509], h: 1 }, { id: 'krakatau', name: 'Krakatau', at: [-6.10, 105.42], h: 813 },
 ];
-// kind: runway starts parked, air starts flying. alt metres, spd true m/s, hdg degrees. to: where the steering cue points first. wind and wet: where the wind comes from and how hard, m/s, in the afternoon and in rain. Runway starts face the wind, as real ones do. One line per place is all the data a new start needs.
+// kind: runway starts parked, air starts flying. alt metres, spd true m/s, hdg degrees. to: where the steering cue points first. wind and wet: where the wind comes from and how hard, m/s, in the afternoon and in rain. Runway starts face the wind, as real ones do. low: where a plane that cannot climb so high begins instead. One line per place is all the data a new start needs.
 export const STARTS = [
   { id: 'north', name: 'The northern wall', where: 'Tetulia, the northern tip', kind: 'air', at: [26.48, 88.50], alt: 7200, spd: 230, hdg: 340, to: 'kanchenjunga', clear: .74, cloud: .26, wind: [300, 6], wet: [170, 10] },
   { id: 'dhaka', name: 'Dhaka departure', where: 'Kurmitola, runway 14', kind: 'runway', rwy: 'VGHS', to: 'shillong', clear: .25, cloud: .26, wind: [160, 4], wet: [170, 10] },
   { id: 'coxs', name: "Cox's Bazar final", where: 'Runway 17, 8 km out, wheels down', kind: 'final', rwy: 'VGCB', dist: 8000, to: 'VGCB', clear: .35, cloud: .26, wind: [205, 6], wet: [170, 10] },
-  { id: 'everest', name: 'Under Everest', where: 'Khumbu, Nepal', kind: 'air', at: [27.66, 86.70], alt: 7000, spd: 215, hdg: 32, to: 'everest', clear: .6, cloud: .26, wind: [290, 9], wet: [170, 10] },
+  { id: 'everest', name: 'Under Everest', where: 'Khumbu, Nepal', kind: 'air', at: [27.66, 86.70], alt: 7000, spd: 215, hdg: 32, low: { at: [27.655, 86.715], alt: 5000, hdg: 6 }, to: 'everest', clear: .6, cloud: .26, wind: [290, 9], wet: [170, 10] },
   { id: 'andaman', name: 'Andaman run', where: 'South of Barren Island', kind: 'air', at: [11.86, 92.86], alt: 900, spd: 210, hdg: 40, to: 'havelock', clear: .3, cloud: .26, wind: [40, 8], wet: [170, 10] },
   { id: 'phangnga', name: 'Phang Nga towers', where: 'Andaman Sea, Thailand', kind: 'air', at: [8.05, 98.49], alt: 700, spd: 180, hdg: 8, to: 'phangnga', clear: .3, cloud: .26, wind: [50, 6], wet: [170, 10] },
   { id: 'martins', name: "Saint Martin's low pass", where: 'Bay of Bengal, southern tip', kind: 'air', at: [20.86, 92.24], alt: 600, spd: 200, hdg: 164, to: 'martins', clear: .3, cloud: .26, wind: [330, 8], wet: [170, 10] },

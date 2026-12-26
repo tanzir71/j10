@@ -1,0 +1,10 @@
+// What the game knows about each plane besides how it flies (src/jet.js) and what it looks like (public/models). The order here is the order on the start screen.
+// reach: metres from the camera to the plane. box: half the width of the square its own shadow is drawn in. brisk: how much faster it should look than it is, so 200 knots in a big slow plane still feels like flying.
+// eager, nimble, spry: how many times harder than real it changes speed, bends its path and rolls (see Jet). mate: who flies beside you. slot: his place, metres right, up and ahead. room: he never comes closer than this. high: metres, the most it is meant for. fast: metres a second a flight starts with. wash: metres from the middle where the sea is stirred up. tone: takes some of the late sun's yellow back out, so olive stays olive.
+export const PLANES = {
+  j10c: { name: 'J-10C', note: 'J-10CE signed for on 24 December 2026, none delivered yet. This paint is a guess.', reach: 18.5, box: 11, brisk: 1, eager: 5, nimble: 2.6, mate: 'yak130', slot: [30, 2.5, 31], room: 25 },
+  yak130: { name: 'Yak-130', note: 'In service with the Bangladesh Air Force since 2015. Paint copied from photos.', reach: 14, box: 11, brisk: 1, eager: 5, nimble: 2.6, mate: 'j10c', slot: [30, 2.5, 31], room: 25, flap: 35 },
+  c130j: { name: 'C-130J', note: 'Five fly with the Bangladesh Air Force, the first since 2019. Paint copied from photos.', reach: 48, box: 23, brisk: 1.9, eager: 11, nimble: 2.3, spry: 2.1, mate: 'yak130', slot: [46, 3, 24], room: 38, flap: 50, high: 8500, fast: 138, wash: 7, tone: [.74, .92, 1], prop: { n: 6, r: 2.06, hub: .2, rps: 17 } },
+  l410: { name: 'L-410', note: 'Three joined the Bangladesh Air Force in 2015. Paint copied from photos, wing tops guessed.', reach: 24, box: 13, brisk: 2.9, eager: 11, nimble: 2.1, spry: 1.8, mate: 'l410', slot: [31, 2.5, 20], room: 28, flap: 42, high: 5000, fast: 86, wash: 2.4, prop: { n: 5, r: 1.15, hub: .2, rps: 32 } },
+};
+export const IDS = Object.keys(PLANES);

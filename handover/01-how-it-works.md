@@ -7,7 +7,9 @@ Where the code and this page disagree, the code wins.
 | File | Does |
 |---|---|
 | `src/main.js` | Loop, actions, starting a flight, take-off, landing and crash rules |
-| `src/jet.js` | Flight model and both jets' numbers (`JETS`) |
+| `src/jet.js` | Flight model and the four planes' numbers (`JETS`) |
+| `src/planes.js` | What else the game knows about each plane: name, camera distance, wingman, how much its handling is exaggerated |
+| `src/props.js` | Turning propellers and the disc they blur into |
 | `src/view.js` | The jet model, its light and the chase camera |
 | `src/effects.js` | Vapour, trails, burner, lamps, shadow, sea wash, rain near the jet |
 | `src/world.js` | Terrain, pictures, sea, haze, clouds, runways |
@@ -146,7 +148,7 @@ The bar beside the speed is the engine, its tick is what you ask for, the short 
 
 A real jet at 23,000 ft gains 4 knots a second, and the land 7 km below shows none of it. So the game exaggerates, on purpose:
 
-- `EAGER = 5` in `src/main.js`: what the throttle and the air brake do to the speed is made five times stronger, up to about 2.4 g, half of that with the wheels down and almost real on the runway. Level top speed, steady climb and steady turns stay as fitted, and `npm run check` flies the real jet (`eager = 1`).
+- `eager` in `src/planes.js`, 5 for the jets and 11 for the propeller planes, which have far less thrust to spare: what the throttle and the air brake do to the speed is made that many times stronger, up to about 2.4 g, half of that with the wheels down and almost real on the runway. Level top speed, steady climb and steady turns stay as fitted, and `npm run check` flies the real jet (`eager = 1`).
 - `move()` in `src/main.js`: more than 1,200 m above the ground the land passes faster than it should, 1.3 times in a cruise, up to 2.8 near Mach 1.3. Low down it is true.
 - `surge` in `src/view.js`, -1 to 1, is the push you feel. It widens the view, lets the jet pull away, shakes the camera, streaks the edges (`uRush` in `src/film.js`, off with motion blur) and thickens the mist (`wispBox` in `src/effects.js`). Braking does the opposite.
 
@@ -156,7 +158,7 @@ Keep the mist wide and faint. Thin and bright it looks like gunfire.
 
 At 230 m/s and 30 degrees of bank a real jet turns 1.5 degrees a second, so a quarter turn takes a minute. True, and dull. So this is exaggerated too:
 
-- `NIMBLE = 2.6` in `src/main.js`: the path bends up to 2.6 times harder than the lift alone would bend it. Gentle turns get all of it, hard ones less, never past 13 g worth of turn. The g on the screen, the drag and the angle of attack are those of the real turn. It fades near the slowest safe speed and with the wheels down, so landings feel as before.
+- `nimble` in `src/planes.js`, 2.6 for the jets: the path bends up to that many times harder than the lift alone would bend it. Gentle turns get all of it, hard ones less, never past 13 g worth of turn. The g on the screen, the drag and the angle of attack are those of the real turn. It fades near the slowest safe speed and with the wheels down, so landings feel as before.
 - The keys reach full stick in about 0.2 seconds, and the jet answers about twice as fast. Let go and the roll stops at once.
 - Hands off it holds its height up to 72 degrees of bank (60 in the real numbers), and within 10 degrees of level it settles level.
 - The camera follows faster and leans more, but still after the jet. That delay is its weight.
@@ -215,8 +217,19 @@ Figma has every screen as editable layers: https://www.figma.com/design/8cWaGfam
 
 `node tools/figma-export.mjs out.html handover/screens start,map` makes both again after a change: pictures, and one HTML file that Figma can import as layers.
 
-Pictures in `handover/screens/`: `start`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
+Pictures in `handover/screens/`: `start`, `hercules`, `turbolet`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
 
 ## Models
 
-`npm run models` rebuilds both jets with Blender's Python (`pip install bpy==5.3.1`). J-10C 17,752 triangles, Yak-130 14,454. Moving parts are named: `elevon_l`, `canard_r`, `flap_l`, `rudder`, `gear`, `nozzle_0`. Nose points to −Z, origin at the centre of gravity, metres.
+`npm run models` rebuilds the two jets with Blender's Python (`pip install bpy==5.3.1`). J-10C 17,752 triangles, Yak-130 14,454. Moving parts are named: `elevon_l`, `canard_r`, `flap_l`, `rudder`, `gear`, `nozzle_0`. Nose points to −Z, origin at the centre of gravity, metres.
+
+The propeller planes have their own scripts, because the painter needs Pillow and OpenCV and the modeller needs Blender 5.3:
+
+```
+python tools/blender/props_paint.py SKINS
+blender -b --factory-startup -P tools/blender/props.py -- SKINS OUT
+```
+
+Copy `c130j.glb` (27,132 triangles) and `l410.glb` (20,268) from OUT to `public/models`. They add `prop_0` to `prop_3`, `elevator_l`, `elevator_r` and `beacon`.
+
+To add a plane: a model with these names, its numbers in `JETS` (`src/jet.js`), a line in `src/planes.js`, one in `OUT` (`src/effects.js`), `TYPE` (`src/company.js`) and `VOICE` (`src/sound.js`), and its speeds in `src/routes.js`.

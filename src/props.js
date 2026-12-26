@@ -1,0 +1,15 @@
+// Propellers. Standing still or slow you see the blades. At speed they blur into a disc with a soft streak for each blade, the way a camera sees them.
+import * as THREE from 'three';
+const TAU = Math.PI * 2;
+function disc({ n, r, hub }, light) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r * 1.02, 56), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uP: { value: 0 }, uA: { value: 1 }, uC: light }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);\n#include <logdepthbuf_vertex>\n}', fragmentShader: `#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 vP; uniform float uP; uniform float uA; uniform vec3 uC; void main() {\n#include <logdepthbuf_fragment>\nfloat r = length(vP) / ${r.toFixed(3)}, a = atan(vP.x, vP.y) - uP + .35 * r * r, b = pow(.5 + .5 * cos(a * ${n}.), 7.); gl_FragColor = vec4(uC * (.035 + .05 * b), uA * smoothstep(1., .975, r) * smoothstep(${(hub * .8).toFixed(2)}, ${(hub * 1.3).toFixed(2)}, r) * (.10 + .46 * b * (1. - .45 * r)));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
+  m.name = 'disc'; m.frustumCulled = false; m.renderOrder = 4; m.visible = false; return m;
+}
+const find = (out, spec, light) => { const L = []; for (let i = 0; i < 4; i++) { const spin = out.getObjectByName(`prop_${i}`); if (!spin) break; let d = spin.parent.children.find((q) => q.name === 'disc' && q.userData.i === i); if (!d) { d = disc(spec, light); d.userData.i = i; d.position.copy(spin.position); spin.parent.add(d); } const blades = []; spin.traverse((m) => { if (m.isMesh && m.material.name === 'blade') blades.push(m); }); L.push({ spin, disc: d, blades, at: i * .7, rate: 0 }); } return L; };
+export const props = (jet, spec, light) => (jet.props = spec ? find(jet.out, spec, light) : []);
+/** A second copy of a loaded plane, so two of the same kind can fly together. Shapes and paint are shared. */
+export function twin(jet, spec, light) { const out = jet.out.clone(true), n = {}; out.traverse((m) => { if (m.name) n[m.name] = m; if (m.name === 'disc') { m.material = m.material.clone(); m.material.uniforms.uC = light; } }); const j = { out, n, flames: [] }; props(j, spec, light); return j; }
+/** want: turns a second. Clockwise as seen from behind. */
+export function turn(jet, want, dt) { for (const p of jet.props ?? []) { p.rate += (want - p.rate) * Math.min(1, dt * 1.6 + (dt ? 0 : 1)); const slow = p.rate < 4; p.at -= dt * (slow ? p.rate * TAU : 3.1); p.spin.rotation.z = p.at; p.disc.visible = !slow; for (const b of p.blades) b.visible = slow; p.disc.material.uniforms.uP.value = -p.at; } }
+/** How fast they turn: a steady speed in the air, slower at rest on the ground, windmilling with the tanks empty. */
+export const pace = (s, spec) => spec.rps * (s.fuel <= 0 ? .3 : s.wow ? .7 + .3 * Math.min(1, s.core * 2) : 1);

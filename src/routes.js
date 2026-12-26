@@ -1,16 +1,17 @@
 // Six flights to follow. A route is a list of points: where, how high in metres, a name, and a line that shows as you come up to it. No score, no clock. Miss a point and the next one still works.
 import { RUNWAYS, bearing, distance, offset, target } from './places.js';
+import { IDS, PLANES } from './planes.js';
 
 const CXB = RUNWAYS.find((r) => r.id === 'VGCB'), H = bearing(CXB.le, CXB.he), side = (along, right) => offset(offset(CXB.le, H, along), H + 90, right);
-// start: like a line in STARTS. spd: the speed the time on the card is worked out from, in m/s, J-10C first, then the Yak-130.
+// start: like a line in STARTS. spd: the speed the time on the card is worked out from, in m/s, one for each plane in the order of planes.js. high: metres you must be able to climb to.
 export const ROUTES = [
-  { id: 'wall', name: 'Dhaka to the northern wall', where: 'Up the Jamuna until the snow shows', spd: [330, 262],
+  { id: 'wall', name: 'Dhaka to the northern wall', where: 'Up the Jamuna until the snow shows', spd: [330, 262, 280, 170],
     start: { kind: 'air', at: [24.00, 90.20], alt: 4000, spd: 245, hdg: 318, clear: .74, cloud: .26, wind: [160, 4], wet: [170, 10] },
     points: [
       { at: [24.395, 89.785], h: 7000, name: 'Jamuna bridge', say: 'The Jamuna bridge, 4.8 km from bank to bank. Keep climbing' },
       { at: [24.85, 89.37], h: 9000, name: 'Bogura', say: 'Bogura. From here to the northern tip the land climbs about 70 metres. Then it climbs eight thousand' },
       { at: [25.42, 89.20], h: 9000, name: 'The wall', say: 'The white line ahead is the Himalaya. Kanchenjunga stands to the left of north, Everest far beyond it' }] },
-  { id: 'circle', name: 'Everest circle', where: 'Once around the summit, valley to valley', spd: [215, 215],
+  { id: 'circle', name: 'Everest circle', where: 'Once around the summit, valley to valley', spd: [215, 215, 165, 95], high: 8000,
     start: { kind: 'air', at: [27.66, 86.70], alt: 6400, spd: 210, hdg: 12, clear: .6, cloud: .26, wind: [290, 9], wet: [170, 10] },
     points: [
       { at: [27.80, 86.735], h: 6900, name: 'Namche', say: 'Namche Bazaar, 3,440 m up, in the bowl below you' },
@@ -21,7 +22,7 @@ export const ROUTES = [
       { at: [28.08, 86.74], h: 7600, name: 'Cho Oyu', say: 'Cho Oyu ahead, 8,188 m, the sixth highest. Turn south' },
       { at: [27.95, 86.695], h: 7000, name: 'Gokyo', say: 'The Ngozumpa, the longest glacier in Nepal. Follow it down' },
       { at: [27.80, 86.72], h: 6500, name: 'Namche again', say: 'That was the way around the highest mountain on Earth' }] },
-  { id: 'coast', name: 'Coast run', where: 'To Saint Martin\'s, low over the surf', spd: [262, 250],
+  { id: 'coast', name: 'Coast run', where: 'To Saint Martin\'s, low over the surf', spd: [262, 250, 140, 98],
     start: { kind: 'air', at: [22.14, 91.80], alt: 500, spd: 230, hdg: 172, clear: .3, cloud: .26, wind: [330, 8], wet: [170, 10] },
     points: [
       { at: [21.84, 91.86], h: 300, name: 'Kutubdia', say: 'Kutubdia. The pale squares are salt pans' },
@@ -30,14 +31,14 @@ export const ROUTES = [
       { at: [21.21, 92.025], h: 100, name: 'Inani', say: 'Inani. Moon boats are pushed out through these waves by hand' },
       { at: [20.86, 92.27], h: 150, name: 'Teknaf', say: 'The mainland ends at Teknaf. Over the Naf river on your left is Myanmar' },
       { at: [20.625, 92.325], h: 250, name: 'Saint Martin\'s', say: 'Saint Martin\'s, the coral island. Nothing but open sea after this' }] },
-  { id: 'islands', name: 'Andaman islands', where: 'Reef, forest, and a volcano at the end', spd: [240, 235],
+  { id: 'islands', name: 'Andaman islands', where: 'Reef, forest, and a volcano at the end', spd: [240, 235, 140, 98],
     start: { kind: 'air', at: [11.74, 92.86], alt: 700, spd: 215, hdg: 62, clear: .3, cloud: .26, wind: [40, 8], wet: [170, 10] },
     points: [
       { at: [11.83, 93.03], h: 300, name: 'Neil Island', say: 'Neil Island, flat and farmed, with reef on every side' },
       { at: [11.99, 92.94], h: 300, name: 'Havelock', say: 'Havelock. The long pale curve on the west side is Radhanagar beach' },
       { at: [12.20, 93.06], h: 350, name: 'Ritchie\'s Archipelago', say: 'Ritchie\'s Archipelago: forest down to the water, and hardly anyone on it' },
       { at: [12.265, 93.80], h: 900, name: 'Barren Island', say: 'Barren Island, an active volcano. The crater wall is open on this side, where lava ran to the sea' }] },
-  { id: 'bay', name: 'Phang Nga at low level', where: 'Between the towers, then out to Phi Phi', spd: [205, 200],
+  { id: 'bay', name: 'Phang Nga at low level', where: 'Between the towers, then out to Phi Phi', spd: [205, 200, 125, 92],
     start: { kind: 'air', at: [8.04, 98.49], alt: 320, spd: 185, hdg: 4, clear: .3, cloud: .26, wind: [50, 6], wet: [170, 10] },
     points: [
       { at: [8.165, 98.50], h: 120, name: 'Into the bay', say: 'Come down to the water. Watch for longtails' },
@@ -46,7 +47,7 @@ export const ROUTES = [
       { at: [8.09, 98.68], h: 300, name: 'Krabi coast', say: 'The ridge ahead on your left is Khao Ngon Nak, close to 500 m high. Keep to the sea side' },
       { at: [8.01, 98.82], h: 260, name: 'Railay', say: 'Railay. Cliffs close the beach off, so people come by boat' },
       { at: [7.70, 98.76], h: 300, name: 'Phi Phi', say: 'Phi Phi Le, sheer on every side. Maya Bay is cut into the west' }] },
-  { id: 'circuit', name: 'A full circuit', where: 'Cox\'s Bazar: take off, go round, land', spd: [122, 105],
+  { id: 'circuit', name: 'A full circuit', where: 'Cox\'s Bazar: take off, go round, land', spd: [122, 105, 78, 60],
     start: { kind: 'runway', rwy: 'VGCB', clear: .35, cloud: .26, wind: [205, 6], wet: [170, 10] },
     points: [
       { at: side(CXB.len + 4200, 0), h: 300, name: 'Climb out', say: 'Wheels up. Climb straight ahead to 300 m, then turn right over the sea' },
@@ -57,10 +58,12 @@ export const ROUTES = [
       { id: 'VGCB', say: 'Two white and two red lights mean the slope is right. Keep the small circle on the near end' }] },
 ].map((r) => ({ ...r, points: r.points.map((p, i) => (p.id ? { ...target(p.id), say: p.say } : { id: `${r.id}${i}`, ...p })) }));
 
+/** The way round Everest is above what the smallest plane can climb to. */
+export const canFly = (id, jet) => { const r = ROUTES.find((x) => x.id === id); return !!r && !(r.high > (PLANES[jet].high ?? 1e9)); };
 export const placeOf = (r) => (r.start.at ? r.start.at : RUNWAYS.find((x) => x.id === r.start.rwy).le);
-/** Metres from start to end, and minutes at the speed each jet flies it. */
+/** Metres from start to end, and minutes at the speed each plane flies it. */
 export const lengthOf = (r) => r.points.reduce(([d, a], p) => [d + distance(a, p.at), p.at], [0, placeOf(r)])[0];
-export const minutesOf = (r, jet) => Math.round(lengthOf(r) / r.spd[jet === 'yak130' ? 1 : 0] / 60 + (r.start.kind === 'runway' ? .8 : 0));
+export const minutesOf = (r, jet) => Math.round(lengthOf(r) / r.spd[Math.max(0, IDS.indexOf(jet))] / 60 + (r.start.kind === 'runway' ? .8 : 0));
 
 /** Follows one flight along a route. step() returns what just happened: 'say' when the line for the next point is due, 'next' when a point is behind you, 'end' after the last. */
 export class Follow {

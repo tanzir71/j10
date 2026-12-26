@@ -10,7 +10,7 @@ h1 { font-size: 26px; line-height: 1.15; font-weight: 400; letter-spacing: -.01e
 
 /* start */
 .start { position: absolute; left: 0; top: 0; bottom: 0; width: 392px; padding: 36px 32px 28px 40px; background: var(--bg); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: auto; }
-.start .jets { margin: 28px 0 24px; } .start .jets button { font-size: 15px; } .start .jets p { font-size: 12px; margin-top: 10px; } .start ul { list-style: none; padding: 0; margin: 0 -14px; } .start li button { width: 100%; padding: 8px 14px; border-radius: 4px; display: block; } .start li button:hover { background: var(--bg2); } .start li .on { background: #202a2e; } .start li span { display: block; } .start li .meta { margin-top: 1px; } .start li span b { float: right; margin-top: 4px; }
+.start .jets { margin: 28px 0 24px; } .start .jets button { font-size: 15px; } .start .jets p { font-size: 12px; margin-top: 10px; } .start ul { list-style: none; padding: 0; margin: 0 -14px; } .start li button { width: 100%; padding: 8px 14px; border-radius: 4px; display: block; } .start li button:hover { background: var(--bg2); } .start li button:disabled { opacity: .45; background: none; cursor: default; } .start li .on { background: #202a2e; } .start li span { display: block; } .start li .meta { margin-top: 1px; } .start li span b { float: right; margin-top: 4px; }
 .start > .seg { margin-bottom: 8px; }
 .start .set { display: grid; grid-template-columns: 56px 1fr; row-gap: 8px; align-items: baseline; margin: 24px 0; } .start footer { margin-top: auto; display: flex; gap: 17px; align-items: center; }
 

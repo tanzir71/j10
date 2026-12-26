@@ -1,6 +1,6 @@
 // Fly-by-wire jet: real forces, commanded rotation. No Three.js in here. SI units.
 // World frame at the jet: x east, y up, z south. Body: x right, y up, -z forward. p[1] is height above sea level.
-// The numbers in JETS are FITTED to published performance. They are not Chengdu or Yakovlev data. `npm run check` prints the fit.
+// The numbers in JETS are FITTED to published performance. They are not the makers' data. `npm run check` prints the fit.
 export const G = 9.80665, DEG = Math.PI / 180, KT = 0.514444;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const interp = (t, x) => {                       // t: [[x, y], ...], held flat beyond the ends
@@ -30,7 +30,27 @@ export const JETS = {
     nMax: 8, nMin: -3, aLim: 25 * DEG, aSoft: 17 * DEG, aMin: -8 * DEG, pMax: 160 * DEG, qRoll: 9000, wsp: 3.2, zeta: 0.75, tRoll: 0.18,
     rotKt: 105, gearH: 1.57, muB: 0.20, aApp: 10 * DEG, gearKt: 230, mTest: 7250, flapCL: 0.35, flapCD: 0.03,
   },
+  // Propeller planes. power: watts at all propellers together. push: newtons standing still. eta: how much of the power pulls. flat: above 1 the engine holds full power for a while as the air thins. dry only sets what idling burns
+  c130j: { // high straight wing, four 3,458 kW turboprops, the short fuselage. Weight with crew and a light load
+    name: 'C-130J', m0: 38000, fuel: 20800, S: 162.1, b: 40.41,
+    CLmax: 1.60, aCLmax: 20 * DEG, liftM: [[0, 1], [0.6, 1.02], [0.75, 0.9]],
+    CD0: [[0.45, 0.0280], [0.58, 0.0295], [0.66, 0.0360], [0.75, 0.065]],
+    K: [[0.6, 0.0395], [0.75, 0.06]], CDgear: 0.018, CDbrake: 0.050, CYb: -0.8,
+    power: 4 * 3458e3, push: 190e3, eta: 0.86, flat: 1.55, dry: 170000, wet: 0, spool: 1.0, abTime: 1, burnDry: 1.0e-5, burnWet: 0,
+    nMax: 3, nMin: -1, aLim: 17 * DEG, aSoft: 12 * DEG, aMin: -6 * DEG, pMax: 44 * DEG, qRoll: 5000, wsp: 1.9, zeta: 0.8, tRoll: 0.40,
+    rotKt: 105, gearH: 2.72, base: 9.8, muB: 0.35, aApp: 3 * DEG, gearKt: 168, mTest: 58000, flapCL: 1.0, flapCD: 0.055,
+  },
+  l410: { // L-410 UVP-E20: high wing, tip tanks, two 560 kW turboprops
+    name: 'L-410', m0: 4900, fuel: 1290, S: 35.18, b: 19.98,
+    CLmax: 1.55, aCLmax: 20 * DEG, liftM: [[0, 1], [0.6, 1]],
+    CD0: [[0.40, 0.0330], [0.50, 0.040], [0.60, 0.065]],
+    K: [[0.5, 0.0350], [0.7, 0.05]], CDgear: 0.020, CDbrake: 0.060, CYb: -0.8,
+    power: 2 * 560e3, push: 21500, eta: 0.80, flat: 1.28, dry: 20000, wet: 0, spool: 1.0, abTime: 1, burnDry: 0.95e-5, burnWet: 0,
+    nMax: 3.1, nMin: -1.24, aLim: 17 * DEG, aSoft: 12 * DEG, aMin: -6 * DEG, pMax: 62 * DEG, qRoll: 3000, wsp: 2.4, zeta: 0.8, tRoll: 0.28,
+    rotKt: 78, gearH: 1.87, base: 3.9, muB: 0.35, aApp: 4 * DEG, gearKt: 135, mTest: 6400, flapCL: 0.75, flapCD: 0.05,
+  },
 };
+for (const id in JETS) JETS[id].id = id;
 
 export function isa(h, dT = 0) {
   const T = h < 11000 ? 288.15 - 0.0065 * h : 216.65;
@@ -45,6 +65,10 @@ export const alphaFor = (j, cl, M, flap = 0) => ((2 * j.aCLmax) / Math.PI) * Mat
 export const CD = (j, a, cl, M, gear = 0, brk = 0, flap = 0) => interp(j.CD0, M) + interp(j.K, M) * cl * cl + gear * j.CDgear + brk * j.CDbrake
   + flap * (j.flapCD ?? 0) + 1.2 * Math.sin(Math.max(0, Math.abs(a) - j.aCLmax)) ** 2;
 export function thrust(j, core, ab, air, M) {            // low-bypass lapse with throttle ratio TR
+  if (j.power) {                                         // propellers: at low speed the disc limits the pull, at high speed the power does, and it falls as one over the speed
+    const thin = air.rho / 1.225, still = j.push * thin ** 0.6, able = (j.power * j.eta * Math.min(1, j.flat * thin ** 0.8)) / Math.max(M * air.a, 1);
+    return (0.04 + 0.96 * core) * (still ** -3 + able ** -3) ** (-1 / 3);
+  }
   const ram = 1 + 0.2 * M * M, th0 = (air.T / 288.15) * ram, d0 = (air.p / 101325) * ram ** 3.5;
   const over = Math.max(0, th0 - j.TR) / th0, thin = Math.min(1, air.p / 101325 / j.thin);
   const dry = j.dry * Math.max(0, d0 * (1 - 3.8 * over)), wet = j.wet * Math.max(0, d0 * (1 - 3.5 * over));
@@ -66,8 +90,9 @@ export class Jet {
   constructor(spec) {
     this.j = spec; this.p = [0, 1000, 0]; this.v = [0, 0, -150]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0];
     this.fuel = spec.fuel; this.core = 0.7; this.ab = 0; this.aRef = 0; this.aRate = 0; this.roll = 0; this.hold = null; this.gear = 0; this.flap = 0; this.air = 0; this.sink = 0;
-    this.eager = 1; this.ax = 0; this.drag = 0;            // eager: how many times harder than real it gains and loses speed. 1 is the real jet, the game uses EAGER
-    this.nimble = 1;                                       // nimble: how many times harder than real the path bends in a gentle turn. 1 is the real jet, the game uses NIMBLE
+    this.eager = 1; this.ax = 0; this.drag = 0;            // eager: how many times harder than real it gains and loses speed. 1 is the real plane, the game uses the number in planes.js
+    this.spry = 1;                                         // spry: how many times quicker than real it rolls, for the big slow planes
+    this.nimble = 1;                                       // nimble: how many times harder than real the path bends in a gentle turn. 1 is the real plane, the game uses the number in planes.js
     this.c = { pitch: 0, roll: 0, yaw: 0, core: 0.7, ab: 0, brake: 0, air: 0, wind: [0, 0, 0], speed: null }; this.ground = -1e9; this.n = 1; this.ias = 0; this.a = 0; this.M = 0; this.V = 0; this.wow = false; this.qb = this.T = this.phi = this.gam = this.pit = this.hdg = this.be = 0;
   }
   get mass() { return this.j.m0 + this.fuel; }
@@ -129,7 +154,7 @@ export class Jet {
     this.acc = acc; this.ax = dot(acc, vh);
     // fly-by-wire: stick back asks for g, stick sideways asks for roll rate, a released stick holds the flight path
     const gam = Math.asin(clamp(vh[1], -1, 1)), phi = Math.atan2(-R[1], U[1]), cphi = Math.cos(phi);
-    const flat = (agile ? 72 : 60) * DEG;                  // up to this bank it holds its height by itself, beyond it the nose drops more and more
+    const flat = (agile && j.nMax > 4 ? 72 : 60) * DEG;                  // up to this bank it holds its height by itself, beyond it the nose drops more and more
     let n0 = Math.abs(phi) < flat ? Math.cos(gam) / cphi : Math.cos(gam) * (Math.abs(phi) < Math.PI / 2 ? (Math.PI / 2 - Math.abs(phi)) / (Math.PI / 2 - flat) / Math.cos(flat) : cphi);
     if (Math.abs(c.pitch) < 0.02 && Math.abs(gam) < 60 * DEG) { this.hold ??= gam; n0 += clamp((0.6 * (this.hold - gam) * V) / G, -1, 1) * cphi; } else this.hold = null;
     let nc = c.pitch >= 0 ? n0 + c.pitch * (j.nMax - n0) : n0 + c.pitch * (n0 - j.nMin); nc = clamp(nc, j.nMin, j.nMax); this.nc = nc;
@@ -138,16 +163,16 @@ export class Jet {
     ac = clamp(ac, j.aMin, j.aLim);
     if (this.wow) ac = c.pitch > 0 ? Math.min(a + 6 * DEG, 14 * DEG) : 0;
     const wsp = j.wsp * (agile ? 1.9 - 0.6 * this.gear : 1); this.aRate += (wsp ** 2 * (ac - this.aRef) - 2 * j.zeta * wsp * this.aRate) * dt; this.aRef += this.aRate * dt;
-    const da = this.aRate + 6 * (this.aRef - a), auth = clamp(qb / 1500, 0, 1), pLim = this.gear > 0.5 ? Math.min(j.pMax, 110 * DEG) : j.pMax;
+    const da = this.aRate + 6 * (this.aRef - a), auth = clamp(qb / 1500, 0, 1), pLim = (this.gear > 0.5 ? Math.min(j.pMax, 110 * DEG) : j.pMax) * this.spry;
     const pc = c.roll * pLim * clamp(Math.sqrt(qb / j.qRoll), 0.2, 1) * (1 - 0.75 * clamp((a - 15 * DEG) / (20 * DEG), 0, 1));
-    const even = agile && !this.wow && Math.abs(c.roll) < 0.02 && Math.abs(c.pitch) < 0.02 && Math.abs(phi) < 10 * DEG ? -2 * phi : 0;       // almost level with the stick let go: it settles level
+    const even = agile && !this.wow && Math.abs(c.roll) < 0.02 && Math.abs(c.pitch) < 0.02 && Math.abs(phi) < (this.spry > 1 ? 7 : 10) * DEG ? -2 * phi : 0;       // almost level with the stick let go: it settles level
     this.roll += (pc + even - this.roll) * Math.min(1, dt / (agile ? j.tRoll * (Math.abs(pc) < Math.abs(this.roll) ? 0.2 : 0.3) : j.tRoll));       // it stops faster than it starts
     const bc = -c.yaw * 6 * DEG * clamp(1 - qb / 30000, 0.2, 1), db = 3 * (bc - be);
     let path = mul(cross(add(acc, vh, -dot(acc, vh)), vh), -1 / V); const pr = len(path); if (pr > 2) path = mul(path, 2 / pr);
     const want = rot(inv(this.q), mul(add(add(add(path, vh, this.wow ? 0 : this.roll), R, da), U, db), auth)), lim = agile ? [14, 3, 60] : [4, 2, 14];
     for (let i = 0; i < 3; i++) this.w[i] += clamp(want[i] - this.w[i], -lim[i] * dt * Math.max(auth, 0.1), lim[i] * dt * Math.max(auth, 0.1));
     if (this.wow) {                                      // nose-wheel steering, tight at walking pace and gentle at speed
-      const s = -dot(this.v, [N[0], 0, N[2]]); this.w[1] = (c.yaw * s * Math.tan(clamp(40 - Math.abs(s), 1.2, 35) * DEG)) / 5.2; this.w[2] = 0;
+      const s = -dot(this.v, [N[0], 0, N[2]]); this.w[1] = (c.yaw * s * Math.tan(clamp(40 - Math.abs(s), 1.2, 35) * DEG)) / (j.base ?? 5.2); this.w[2] = 0;
       if (c.pitch <= 0 && Math.asin(clamp(N[1], -1, 1)) <= 0.2 * DEG) this.w[0] = Math.max(0, this.w[0]);
     }
     const om = len(this.w); if (om > 1e-9) { this.q = qmul(this.q, axisQ(mul(this.w, 1 / om), om * dt)); const l = Math.hypot(...this.q); this.q = this.q.map((x) => x / l); }

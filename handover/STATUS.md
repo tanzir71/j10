@@ -250,6 +250,29 @@ Turning felt slow because it was real: at 230 m/s and 30 degrees of bank a jet n
 
 Not checked: how the turning feels under a thumb on a real phone, or on a gamepad.
 
+## Two propeller planes. 26 December 2026
+
+**You can now** pick the C-130J or the L-410 on the start screen, next to the two jets.
+
+- Both models are new, built from published sizes and from photos. The C-130J is 99-5485 in dark olive, the L-410 is 3014 in white, blue and red. **A guess:** the tops of the L-410's wings, which no photo showed.
+- The propellers turn, and blur into discs at speed. The sound is made in the game: the note of the blades passing (102 a second on the C-130J, 160 on the L-410) over a quiet turbine.
+- They fly slower and heavier. `npm run check` prints them next to the published numbers:
+
+| | Published | Game, before anything is exaggerated |
+|---|---|---|
+| C-130J, fastest at 22,000 ft | 362 kt | 353 kt |
+| C-130J, landing roll | 500 m at full effort | 605 m |
+| L-410, fastest | 219 kt | 224 kt at 4,200 m |
+| L-410, climb | 8.5 m/s | 8.9 m/s |
+| L-410, take-off run | 510 m | 374 m, **too short** |
+
+- As with the jets, speeding up, turning and rolling are made stronger in the game. The factors for every plane are in `src/planes.js`.
+- A Yak-130 flies beside the C-130J, a second L-410 beside the L-410. Both keep further away from the wide wings.
+- The L-410 cannot climb to the Everest circle, so that route is greyed out for it, and "Under Everest" starts lower, in the valley.
+- `npm run fly` now flies the speed and turn keys in all four planes and lands three of them.
+
+Not checked: how the propellers sound to a person, and a real phone.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.

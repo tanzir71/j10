@@ -1,6 +1,7 @@
 // The logbook: flights, landings, places seen, hours in each jet. Kept in this browser only. Nothing is sent anywhere.
 import { SIGHTS, distance } from './places.js';
-const KEY = 'shongkhochil-log', JET = { j10c: 'J-10C', yak130: 'Yak-130' };
+import { IDS, PLANES } from './planes.js';
+const KEY = 'shongkhochil-log';
 export const hours = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 export class Logbook {
   constructor(live = true) { this.live = live; this.now = null; this.b = { flights: [], seen: {} }; if (live) try { const b = JSON.parse(localStorage.getItem(KEY) || 'null'); if (Array.isArray(b?.flights)) this.b = { flights: b.flights, seen: b.seen ?? {} }; } catch { /* storage is off, or the note is damaged: start a clean page */ } }
@@ -17,11 +18,11 @@ export class Logbook {
   land(td) { if (!this.now) return; this.now.landings.push({ at: td.name, sink: +td.sink.toFixed(2), long: Math.round(td.x), off: Math.round(Math.abs(td.y)) }); this.save(); }
   route(name) { if (this.now) { this.now.route = name; this.save(); } }
   crash(why) { if (this.now) { this.now.crash = why; this.save(); } this.end(); }
-  totals() { const f = this.b.flights, by = (j) => f.reduce((a, x) => a + (x.jet === j ? x.air : 0), 0), l = f.flatMap((x) => x.landings); return { flights: f.length, landings: l.length, best: l.length ? Math.min(...l.map((x) => x.sink)) : null, j10c: by('j10c'), yak130: by('yak130'), seen: SIGHTS.filter((q) => this.b.seen[q.id]).length }; }
+  totals() { const f = this.b.flights, by = (j) => f.reduce((a, x) => a + (x.jet === j ? x.air : 0), 0), l = f.flatMap((x) => x.landings); return { flights: f.length, landings: l.length, best: l.length ? Math.min(...l.map((x) => x.sink)) : null, hours: Object.fromEntries(IDS.map((id) => [id, by(id)])), seen: SIGHTS.filter((q) => this.b.seen[q.id]).length }; }
   /** One row for each flight, for a spreadsheet. */
   file() {
-    const q = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; }, rows = [['Date', 'Time', 'Jet', 'Flight', 'Minutes in the air', 'Landings', 'Runways', 'Sink rate, m/s', 'Places seen', 'Ended early']];
-    for (const f of this.b.flights) { const d = new Date(f.day), two = (n) => String(n).padStart(2, '0'); rows.push([`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, `${two(d.getHours())}:${two(d.getMinutes())}`, JET[f.jet], f.from, (f.air / 60).toFixed(1), f.landings.length, f.landings.map((l) => l.at).join('; '), f.landings.map((l) => l.sink).join('; '), f.seen.map((id) => SIGHTS.find((q) => q.id === id)?.name).join('; '), f.crash ?? '']); }
+    const q = (v) => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; }, rows = [['Date', 'Time', 'Plane', 'Flight', 'Minutes in the air', 'Landings', 'Runways', 'Sink rate, m/s', 'Places seen', 'Ended early']];
+    for (const f of this.b.flights) { const d = new Date(f.day), two = (n) => String(n).padStart(2, '0'); rows.push([`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, `${two(d.getHours())}:${two(d.getMinutes())}`, PLANES[f.jet]?.name ?? '', f.from, (f.air / 60).toFixed(1), f.landings.length, f.landings.map((l) => l.at).join('; '), f.landings.map((l) => l.sink).join('; '), f.seen.map((id) => SIGHTS.find((q) => q.id === id)?.name).join('; '), f.crash ?? '']); }
     return new Blob(['﻿' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' });
   }
 }

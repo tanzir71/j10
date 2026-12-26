@@ -26,4 +26,4 @@ The full text of every software and typeface licence is in `public/licences.txt`
 
 CC0 asks for no credit. The names are there because it is fair, and so anyone can check. Each licence was read on the sound's own page on 26 December 2026.
 
-Both jets were modelled from scratch for this game. No model or texture was taken from another project.
+All four planes were modelled from scratch for this game. No model or texture was taken from another project. Sizes, colours and markings were measured off photos on Wikimedia Commons, no photo is in the game.
