@@ -67,6 +67,7 @@ export class Jet {
     this.j = spec; this.p = [0, 1000, 0]; this.v = [0, 0, -150]; this.q = [0, 0, 0, 1]; this.w = [0, 0, 0];
     this.fuel = spec.fuel; this.core = 0.7; this.ab = 0; this.aRef = 0; this.aRate = 0; this.roll = 0; this.hold = null; this.gear = 0; this.flap = 0; this.air = 0; this.sink = 0;
     this.eager = 1; this.ax = 0; this.drag = 0;            // eager: how many times harder than real it gains and loses speed. 1 is the real jet, the game uses EAGER
+    this.nimble = 1;                                       // nimble: how many times harder than real the path bends in a gentle turn. 1 is the real jet, the game uses NIMBLE
     this.c = { pitch: 0, roll: 0, yaw: 0, core: 0.7, ab: 0, brake: 0, air: 0, wind: [0, 0, 0], speed: null }; this.ground = -1e9; this.n = 1; this.ias = 0; this.a = 0; this.M = 0; this.V = 0; this.wow = false; this.qb = this.T = this.phi = this.gam = this.pit = this.hdg = this.be = 0;
   }
   get mass() { return this.j.m0 + this.fuel; }
@@ -122,23 +123,28 @@ export class Jet {
       const c1 = Math.min(j.CLmax, W / Math.max(qS, 1)), a0 = (T - qS * (interp(j.CD0, M) + interp(j.K, M) * c1 * c1 + this.gear * j.CDgear + this.air * j.CDbrake + this.flap * (j.flapCD ?? 0))) / m, ax = dot(acc, vh), own = a0 > 0 ? clamp(ax, 0, a0) : clamp(ax, a0, 0);
       acc = add(acc, vh, (24 * Math.tanh((kE * own) / 24) - own) * (own < 0 ? clamp((V * kias - this.floor) / 12, 0, 1) : 1));
     }
+    // and it bends its path harder: a gentle turn by the whole factor, a hard one by less, never past 13 g. The g you read, the drag and the angle of attack stay those of the real turn. Near the slowest safe speed and with the wheels down it fades
+    const agile = this.nimble > 1, kT = agile && !this.wow ? (this.nimble - 1) * (1 - 0.75 * this.gear) * clamp((V * kias - 0.9 * this.floor) / (0.35 * this.floor), 0, 1) : 0;
+    if (kT > 0) { const b = add(acc, vh, -dot(acc, vh)), B = len(b); if (B > 1e-6) acc = add(acc, b, Math.max(0, (128 * Math.tanh(((1 + kT) * B) / 128)) / B - 1)); }
     this.acc = acc; this.ax = dot(acc, vh);
     // fly-by-wire: stick back asks for g, stick sideways asks for roll rate, a released stick holds the flight path
     const gam = Math.asin(clamp(vh[1], -1, 1)), phi = Math.atan2(-R[1], U[1]), cphi = Math.cos(phi);
-    let n0 = Math.abs(phi) < Math.PI / 3 ? Math.cos(gam) / cphi : Math.cos(gam) * (Math.abs(phi) < Math.PI / 2 ? 2 * (Math.PI / 2 - Math.abs(phi)) / (Math.PI / 6) : cphi);
+    const flat = (agile ? 72 : 60) * DEG;                  // up to this bank it holds its height by itself, beyond it the nose drops more and more
+    let n0 = Math.abs(phi) < flat ? Math.cos(gam) / cphi : Math.cos(gam) * (Math.abs(phi) < Math.PI / 2 ? (Math.PI / 2 - Math.abs(phi)) / (Math.PI / 2 - flat) / Math.cos(flat) : cphi);
     if (Math.abs(c.pitch) < 0.02 && Math.abs(gam) < 60 * DEG) { this.hold ??= gam; n0 += clamp((0.6 * (this.hold - gam) * V) / G, -1, 1) * cphi; } else this.hold = null;
     let nc = c.pitch >= 0 ? n0 + c.pitch * (j.nMax - n0) : n0 + c.pitch * (n0 - j.nMin); nc = clamp(nc, j.nMin, j.nMax); this.nc = nc;
     let ac = alphaFor(j, (nc * W) / Math.max(qS, 1), M, this.flap);
     if (ac > j.aSoft) ac = j.aSoft + (j.aLim - j.aSoft) * Math.tanh((ac - j.aSoft) / (j.aLim - j.aSoft));   // soft knee into the angle-of-attack limit
     ac = clamp(ac, j.aMin, j.aLim);
     if (this.wow) ac = c.pitch > 0 ? Math.min(a + 6 * DEG, 14 * DEG) : 0;
-    this.aRate += (j.wsp ** 2 * (ac - this.aRef) - 2 * j.zeta * j.wsp * this.aRate) * dt; this.aRef += this.aRate * dt;
+    const wsp = j.wsp * (agile ? 1.9 - 0.6 * this.gear : 1); this.aRate += (wsp ** 2 * (ac - this.aRef) - 2 * j.zeta * wsp * this.aRate) * dt; this.aRef += this.aRate * dt;
     const da = this.aRate + 6 * (this.aRef - a), auth = clamp(qb / 1500, 0, 1), pLim = this.gear > 0.5 ? Math.min(j.pMax, 110 * DEG) : j.pMax;
     const pc = c.roll * pLim * clamp(Math.sqrt(qb / j.qRoll), 0.2, 1) * (1 - 0.75 * clamp((a - 15 * DEG) / (20 * DEG), 0, 1));
-    this.roll += (pc - this.roll) * Math.min(1, dt / j.tRoll);
+    const even = agile && !this.wow && Math.abs(c.roll) < 0.02 && Math.abs(c.pitch) < 0.02 && Math.abs(phi) < 10 * DEG ? -2 * phi : 0;       // almost level with the stick let go: it settles level
+    this.roll += (pc + even - this.roll) * Math.min(1, dt / (agile ? j.tRoll * (Math.abs(pc) < Math.abs(this.roll) ? 0.2 : 0.3) : j.tRoll));       // it stops faster than it starts
     const bc = -c.yaw * 6 * DEG * clamp(1 - qb / 30000, 0.2, 1), db = 3 * (bc - be);
     let path = mul(cross(add(acc, vh, -dot(acc, vh)), vh), -1 / V); const pr = len(path); if (pr > 2) path = mul(path, 2 / pr);
-    const want = rot(inv(this.q), mul(add(add(add(path, vh, this.wow ? 0 : this.roll), R, da), U, db), auth)), lim = [4, 2, 14];
+    const want = rot(inv(this.q), mul(add(add(add(path, vh, this.wow ? 0 : this.roll), R, da), U, db), auth)), lim = agile ? [14, 3, 60] : [4, 2, 14];
     for (let i = 0; i < 3; i++) this.w[i] += clamp(want[i] - this.w[i], -lim[i] * dt * Math.max(auth, 0.1), lim[i] * dt * Math.max(auth, 0.1));
     if (this.wow) {                                      // nose-wheel steering, tight at walking pace and gentle at speed
       const s = -dot(this.v, [N[0], 0, N[2]]); this.w[1] = (c.yaw * s * Math.tan(clamp(40 - Math.abs(s), 1.2, 35) * DEG)) / 5.2; this.w[2] = 0;

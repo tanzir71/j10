@@ -74,7 +74,7 @@ const never = new Promise(() => {});
 /** Put the jet where a flight starts. Resolves when the ground around it has arrived; the start screen does not wait for that. A newer call cancels an older one. */
 async function begin(from) {
   const w = { ...(from ?? origin()), ...(shot ?? {}) }, id = shot?.jet ?? opt.jet, me = ++ticket, was = at; let ok; landed = new Promise((f) => { ok = f; }); arrive = null; there = seen = false; await view.setJet(id); if (me !== ticket) return never;
-  s = new Jet(JETS[id]); s.eager = EAGER; swift = 1; input.keep = null; input.off = false; input.held = 0; s.fuel = s.j.fuel * .8; trail = []; td = null; input.pitch = input.roll = input.yaw = 0; input.look.yaw = input.look.pitch = 0; follow = w.route ? new Follow(w.route) : null; nav = follow ? follow.point : target(w.to); film.clear(); touch = -99; flapTo = 0;
+  s = new Jet(JETS[id]); s.eager = EAGER; s.nimble = NIMBLE; swift = 1; input.keep = null; input.off = false; input.held = 0; s.fuel = s.j.fuel * .8; trail = []; td = null; input.pitch = input.roll = input.yaw = 0; input.look.yaw = input.look.pitch = 0; follow = w.route ? new Follow(w.route) : null; nav = follow ? follow.point : target(w.to); film.clear(); touch = -99; flapTo = 0;
   if (w.kind === 'runway') { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he); at = offset(r.le, h, 60); s.park(r.elev, h * DEG); input.lever = 0; input.ab = 0; gearTo = 1; flapTo = s.j.flapCL ? .5 : 0; }
   else if (w.kind === 'final') { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he), g = -3 * DEG; s.gear = gearTo = 1; s.flap = flapTo = s.j.flapCL ? 1 : 0; s.fuel = s.j.fuel * .3;
     if (w.rolled) { at = offset(r.le, h, w.rolled); s.park(r.elev, h * DEG); s.v = [Math.sin(h * DEG) * 30, 0, -Math.cos(h * DEG) * 30]; } else { const a = s.j.aApp, m = s.mass, cl = JETS[id].CLmax * Math.sin((Math.PI / 2) * (a / s.j.aCLmax)) + s.flap * (s.j.flapCL ?? 0), h0 = r.elev + Math.tan(-g) * (w.dist + 300) + 2, V = Math.sqrt((2 * m * G * Math.cos(g)) / (isa(h0).rho * s.j.S * cl)); at = offset(r.le, h + 180, w.dist); s.trim(h0, V, h * DEG, g); input.lever = .34; } input.ab = 0; if (w.rolled) input.lever = 0; s.core = input.lever; }
@@ -93,7 +93,7 @@ function settle() {
 }
 
 /** From high up the land hardly seems to move, however fast you go. So above about 1,200 m over the ground it passes faster than it should: a third faster in a slow cruise, up to 2.8 times near Mach 1.3. Low down, and for every landing, it is true to scale. */
-const EAGER = 5; let swift = 1; const swell = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const EAGER = 5, NIMBLE = 2.6; let swift = 1; const swell = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const move = (dt) => { const to = 1 + 1.8 * swell(165, 430, s.V) * swell(1200, 4200, agl); swift += (to - swift) * Math.min(1, dt * (to < swift ? 3 : 1.5)); const R = (6371000 + s.p[1]) / swift; at = [at[0] - s.p[2] / R / DEG, at[1] + s.p[0] / (R * Math.cos(at[0] * DEG)) / DEG]; s.p[0] = s.p[2] = 0; };
 const under = () => onRunway(at, 6)?.r.elev ?? Math.max(0, world.heightAt(...at) ?? 0);
 function sim(dt) {

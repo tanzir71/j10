@@ -230,6 +230,26 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 - The Credits screen now starts with "Made by tanziro.com". Before, only the faint link in the corner said so.
 - The icon is the game's own J-10C seen from above, cream on sea blue, with the body and canards a little fuller so it reads at 16 pixels. `public/favicon.svg` is the source. `favicon.ico` (16, 32, 48) and `apple-touch-icon.png` (180, square, for a phone's home screen) are drawn from it.
 
+## Turning you can feel. 26 December 2026
+
+Turning felt slow because it was real: at 230 m/s and 30 degrees of bank a jet needs a minute for a quarter turn. It is now exaggerated, the way the speed is. How is in `01-how-it-works.md`, "Why it turns quickly". Measured in the drawn game at 307 knots and 7,100 m, J-10C (the last line comes from `npm run fly`):
+
+| | Before | Now |
+|---|---|---|
+| Tap D for 0.3 s, then hands off: bank | 31 degrees | 52 |
+| The same: turned after 5 s | 7 degrees | 39 |
+| D, then hold S: turned after 3 s | 37 degrees | 75 |
+| Hold S: time to 7 g | 1 s | 0.5 s |
+| Rolls on past level after you let go | 26 degrees | 1 |
+
+- `npm run check` prints the same real-jet table as before. Landings came out the same.
+- The wingman may turn as hard as you do. In the hardest turn he stays within about 170 m and is back beside you in three seconds.
+- "Too slow for this turn" shows only when you really are slow.
+- `npm run fly` now checks the turn keys for both jets.
+- The page title is "Chil: fly a J-10C jet over the real Earth, in your browser", for search results and the tab. On a phone's home screen it stays "Chil".
+
+Not checked: how the turning feels under a thumb on a real phone, or on a gamepad.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.

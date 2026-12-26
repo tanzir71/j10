@@ -36,6 +36,6 @@ export class Hud {
     if (nav) { const dd = ((bearing(at, nav.at) - hd + 540) % 360) - 180, X = W + clamp(dd, -25, 25) * K; x.beginPath(); x.moveTo(X, Y + 13); x.lineTo(X + 4, Y + 17); x.lineTo(X, Y + 21); x.lineTo(X - 4, Y + 17); x.closePath(); x.fill(); if (Math.abs(dd) > 25) text(nav.name, X + (dd > 0 ? 10 : -10), Y + 17, 11, dd > 0 ? 'left' : 'right', .85, SANS); }
     // the runway edges, on approach
     if (nav?.runway && s.gear > .5 && !s.wow && distance(at, nav.at) < 2e4) { const r = nav.runway, h = bearing(r.le, r.he), end = Math.abs(((h - hd + 540) % 360) - 180) < 90, A = end ? r.le : r.he, hh = end ? h : h + 180, c = [[0, -1], [0, 1], [1, 1], [1, -1]].map(([l, w]) => { const q = offset(offset(A, hh, l * r.len), hh + 90, (w * (r.wid + 8)) / 2); return sky(bearing(at, q) * DEG, Math.atan2(r.elev - alt, distance(at, q))); }); x.globalAlpha = .85; x.lineWidth = 1.2; line(...c, c[0]); x.globalAlpha = 1; }
-    const w = s.a > s.j.aLim - 2 * DEG ? 'Too slow for this turn' : agl < 200 && s.v[1] < -agl / 6 && s.gear < .5 ? 'Pull up' : s.fuel < s.j.fuel * .1 ? 'Fuel low' : ''; if (w && !s.wow && (performance.now() / 280) % 2 < 1.4) text(w, W, H - 96, 16, 'center', 1, SANS);
+    const w = s.a > s.j.aLim - 2 * DEG && s.ias < s.floor * 1.3 ? 'Too slow for this turn' : agl < 200 && s.v[1] < -agl / 6 && s.gear < .5 ? 'Pull up' : s.fuel < s.j.fuel * .1 ? 'Fuel low' : ''; if (w && !s.wow && (performance.now() / 280) % 2 < 1.4) text(w, W, H - 96, 16, 'center', 1, SANS);
   }
 }

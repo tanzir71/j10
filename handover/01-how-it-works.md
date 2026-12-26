@@ -40,7 +40,7 @@ Where the code and this page disagree, the code wins.
 |---|---|
 | Distance behind | 18.5 m for the J-10C, 14 m for the Yak-130. Close is ×0.72, far ×1.7 |
 | Field of view | 52°, up to 6° wider with speed and 3° with the burner |
-| Follow | Turns after the jet at 2.4 per second, and takes 38% of its bank |
+| Follow | Turns after the jet at 4.5 per second, and takes half of its bank |
 | Life | Three slow turns of 0.35, 0.15 and 0.04 degrees, and up to 25 cm of drift. The Camera sway slider scales it, zero is off. It starts at zero when the system asks for less motion |
 | Drops back | Up to 2.6 m under hard acceleration |
 
@@ -142,7 +142,7 @@ On the runway and with the slider on a phone the power stays where you leave it.
 
 The bar beside the speed is the engine, its tick is what you ask for, the short part on top is the burner. The key names stand beside it until you have used them for a second and a half. Never name Ctrl on screen: Ctrl+W closes the tab.
 
-### Why it feels quick
+### Why the speed feels quick
 
 A real jet at 23,000 ft gains 4 knots a second, and the land 7 km below shows none of it. So the game exaggerates, on purpose:
 
@@ -151,6 +151,17 @@ A real jet at 23,000 ft gains 4 knots a second, and the land 7 km below shows no
 - `surge` in `src/view.js`, -1 to 1, is the push you feel. It widens the view, lets the jet pull away, shakes the camera, streaks the edges (`uRush` in `src/film.js`, off with motion blur) and thickens the mist (`wispBox` in `src/effects.js`). Braking does the opposite.
 
 Keep the mist wide and faint. Thin and bright it looks like gunfire.
+
+### Why it turns quickly
+
+At 230 m/s and 30 degrees of bank a real jet turns 1.5 degrees a second, so a quarter turn takes a minute. True, and dull. So this is exaggerated too:
+
+- `NIMBLE = 2.6` in `src/main.js`: the path bends up to 2.6 times harder than the lift alone would bend it. Gentle turns get all of it, hard ones less, never past 13 g worth of turn. The g on the screen, the drag and the angle of attack are those of the real turn. It fades near the slowest safe speed and with the wheels down, so landings feel as before.
+- The keys reach full stick in about 0.2 seconds, and the jet answers about twice as fast. Let go and the roll stops at once.
+- Hands off it holds its height up to 72 degrees of bank (60 in the real numbers), and within 10 degrees of level it settles level.
+- The camera follows faster and leans more, but still after the jet. That delay is its weight.
+
+`npm run check` flies the real jet (`nimble = 1`), and its table has not changed.
 
 ## Phone and touch
 
