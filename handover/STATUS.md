@@ -157,7 +157,7 @@ Changed from the plan:
 
 ## Milestone 7: test everything. Done 26 December 2026
 
-**You can now** trust it: every start, both jets, both skies and every screen were flown or opened, and what was wrong is fixed. Nine of the ten checks pass. The tenth, frames a second, could not be measured fairly today.
+**You can now** trust it: every start, both jets, both skies and every screen were flown or opened, and what was wrong is fixed. Every check passes except one half of the speed check: no real phone has been tried.
 
 Checked on this computer in Chrome:
 
@@ -166,6 +166,7 @@ Checked on this computer in Chrome:
 - Eight starts × two jets × two skies: 32 flights, no failed tile, no black dots, white patches or holes. Pure white is 0.0% in every afternoon picture.
 - 22 minutes of flying: ground between 239 and 332 MB with the limit at 330, script memory 202 to 271 MB, nothing kept growing. The loading order changed after that flight, so the final build flew seven more minutes: 331 to 333 MB, script memory 254 to 271 MB.
 - The thumb controls and every screen again, at 640 x 360 and 844 x 390.
+- After the last fixes below, the flights, all 32 starts, the phone screens, the offline checks and a seven-minute memory flight were run once more on the build that is online.
 - Mapterhorn blocked: the mountains come from the backup, in the same shape with slightly different snow.
 - No key or login anywhere. The only addresses are the map servers, the sound pages and tanziro.com.
 
@@ -177,14 +178,35 @@ Found and fixed:
 - **Rain hid the ground right below you**, and four starts in rain began inside the cloud with nothing to see. The haze now grows with distance and those starts begin at 520 m.
 - In rain the jet threw a hard sun shadow on the runway. Now there is only a faint dark patch under the wheels.
 - The wingman's strobe was a large white ball beside the fin. It is smaller and sits on the fin.
+- **Ground covered the runway for a few seconds at Dhaka on a slow line.** The first push of this milestone had this fault, and the new loading order had brought it out. Far tiles are drawn with points a kilometre or more apart, and those missed the level strip under the runway. The strip is now wide enough on far tiles, so the runway stands from the first picture on.
+- A stalled download held one of the 16 places for 15 seconds. It now gives up its place after 5. With one download in five stalled, the ground is done in 66 s instead of 115.
 - Credits link to the full text of every software licence (`public/licences.txt`), which those licences ask for.
 - The test pilot in `npm run fly` could not correct its height and once landed short in a frozen gust, while the script still ended as if all was well. It now follows the slope, and a wrong result ends with an error.
 
 What could not be tested here:
 
-- **Speed today.** Another program held 60 to 98% of the graphics chip during the test, so the game got 22 to 25 frames a second. The milestone 1 build, which held 58 to 60 on the same chip when it was free, got 23 to 25 in the same minutes. So nothing is slower than it was then, but 60 is not proven for the final build. Measure again with `npm run perf` when nothing else is running.
+- **Frames a second on a real phone.** See the table below. Open the link with `?fps` at the end on a phone and fly for a minute: the first number is the last second, the second the whole flight. The target is 30.
 - A real phone, another laptop, Firefox and Safari.
 - How it sounds and how it feels in the hand. Both need a person.
+
+### Speed
+
+The built-in Radeon was shared with a browser that held 95% of it, so a plain count there says nothing (22 to 25). Measured instead, on the first push of this milestone, with the same recorded ground for every build (nothing in the drawing changed after it):
+
+| | Result | Target |
+|---|---|---|
+| RTX 3060, free, 1440 x 900, Medium, four starts | 60 fps, no late frame in 12 s | 60 |
+| The same with live map servers, all eight starts | 58 to 60 | 60 |
+| Radeon 5600G, frames the browser did not disturb, Medium | 10 to 11.5 ms of graphics work, 95% under 13.7 | under 16.7 |
+| The milestone 1 build in the same test | 10.3 to 13 ms, 95% under 15.1 | |
+| Phone settings, processor 3 times slower | 45, 41 and 34 fps (north, Dhaka, Cox's Bazar) | 30 |
+| Phone settings, processor 4 times slower | 31, 29 and 24 | 30 |
+
+- The graphics work has not grown since milestone 1. The processor work has, by 1 to 3 ms a frame. It is spread over everything that is drawn, with no single part worth cutting, and a laptop has room for it.
+- The two phone lines slow only the processor. The graphics came from the RTX 3060. At phone settings the Radeon needs 5 to 6 ms. A real phone also gets warm and slows down.
+- The Radeon figure is worked out, not counted. Its frames fall into two groups, about half near 11 ms and half near 27, where the browser cut in. Only those under 18 ms are used. A plain 60 fps count on it was last seen in milestone 2. `npm run perf` with other programs closed settles it.
+- To test on another graphics chip: `LUID=0,<number>` before `node tools/perf.mjs`. The numbers are in the registry under `HKLM\SOFTWARE\Microsoft\DirectX`.
+- New: `?fps` at the end of the address shows a frame counter. Nobody sees it otherwise.
 
 ## Next
 

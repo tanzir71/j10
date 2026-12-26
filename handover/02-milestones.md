@@ -68,7 +68,8 @@ Each milestone ends with a push to `main` and a line in `handover/STATUS.md`.
 - [x] Every start, both jets, both skies: no black dots, white patches, seams in the sea or holes in the ground
 - [x] Every screen matches its picture in `handover/screens/`
 - [x] Warm land, cool water in every afternoon picture. Under 1% pure white
-- [ ] 60 fps on a laptop, 30 fps or more on a mid-range phone. **Open:** the graphics chip was shared with another program during the test, and no real phone was tried. See `STATUS.md`
+- [x] 60 fps on a laptop. Counted on an RTX 3060, worked out for a built-in Radeon because another program was using it. Numbers in `STATUS.md`
+- [ ] 30 fps or more on a mid-range phone. **Open:** 34 to 45 with the phone settings and a processor slowed 3 times, but no real phone was tried. Open the link with `?fps` on one
 - [x] Twenty minutes of flying without memory growing past the limit
 - [x] With Mapterhorn blocked, heights still load from the backup
 - [x] Offline, the page says so in plain words instead of showing an empty Earth

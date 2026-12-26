@@ -41,6 +41,7 @@ h1 { font-size: 26px; line-height: 1.15; font-weight: 400; letter-spacing: -.01e
 .pause { max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); } .pause nav, .opts { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #45515a transparent; } .pause nav > * { flex: none; }
 
 /* what is wrong, over any screen */
+.rate { position: fixed; z-index: 6; left: 50%; top: 5px; transform: translateX(-50%); font: 12px/1 var(--mono); color: var(--ink); text-shadow: 0 0 6px #000a; pointer-events: none; }
 .trouble { position: fixed; z-index: 6; left: 50%; top: 84px; transform: translateX(-50%); width: max-content; max-width: min(420px, calc(100vw - 28px)); padding: 12px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; pointer-events: none; } .trouble[hidden] { display: none; } .trouble p { margin: 0; } .trouble .dim { margin-top: 3px; font-size: 12px; line-height: 1.5; }
 #ui:has(.start) ~ .trouble { left: calc(50% + 196px); } @media (max-width: 900px) { #ui:has(.start) ~ .trouble { left: auto; right: 14px; top: 14px; transform: none; max-width: calc(100vw - 372px); } } @media (max-height: 560px) { .trouble { top: 14px; } .trouble .dim { font-size: 11px; } }
 

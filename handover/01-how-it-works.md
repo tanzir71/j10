@@ -66,7 +66,7 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 ## World
 
 - Heights and pictures stream from Mapterhorn at true scale, about 18 m per height point and 9 m per picture pixel over Bangladesh. If it fails, heights come from the AWS terrain tiles and pictures from EOX 2016, tile by tile. A download that sends nothing for 15 seconds is dropped and asked again.
-- Everything the workers do waits in one line (`src/crew.js`), 16 jobs at a time, coarse tiles first. A tile gives way only when all four of its children have arrived, so one late coarse tile would keep a whole country blurred.
+- Everything the workers do waits in one line (`src/crew.js`), 16 jobs at a time, coarse tiles first. A job whose download has been quiet for 5 seconds no longer counts. A tile gives way only when all four of its children have arrived, so one late coarse tile would keep a whole country blurred.
 - Over Bangladesh the EOX 2016 picture is blended in, because Mapterhorn has brown patches near Dhaka.
 - The sea is a shader wherever the height is zero. Its waves are baked from a real wind spectrum by `npm run waves`: two looping sheets, used at 420 m, 1,290 m, 40 m and 13 m.
 - Rivers and lakes are found from dead flat ground in the heights and from the picture, and drawn as fresh water.
@@ -125,7 +125,7 @@ White water appears only where a strong gust breaks a steep wave, and at the sho
 | Blur samples | 6 | 10 | 16 |
 | Ground in memory | 260 MB | 330 MB | 480 MB |
 
-Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times.
+Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times. `?fps` at the end of the address shows a frame counter in flight.
 
 ## Phone and touch
 

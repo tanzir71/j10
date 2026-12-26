@@ -4,7 +4,7 @@ Most important first.
 
 | Gap | What it means | What to do |
 |---|---|---|
-| Speed is known on one machine only | A Ryzen 5 5600G with built-in Radeon held 58 to 60 frames a second when nothing else used the chip. The last test shared it with another program and got 22 to 25, the same as the first milestone's build did beside it. No other laptop, phone, Firefox or Safari has been tried | Run `npm run perf` with other programs closed, then try the others. Automatic detail should catch the slow ones |
+| No real phone has been tried | With phone settings and a processor slowed 3 times it holds 34 to 45 frames a second, slowed 4 times 24 to 31. The target is 30. No other laptop, Firefox or Safari has been tried either | Open the link with `?fps` at the end on a mid-range phone, fly at Cox's Bazar for a minute, read the second number. If it is under 30, cut processor work on Low: it is spread over about 190 draw calls, so fewer of those is where to start |
 | **The J-10C paint is a guess** | Bangladesh signed for the J-10CE on 24 December 2026. The number is reported as 20 and none has been delivered. Grey, number 26101 and wing roundels are invented | Repaint in `tools/blender/livery.py` when the first photo appears |
 | Trees and houses are invented | The picture says where green and town are. The shapes, streets and plots are made up, so no real building can be found | Fine for this game. Real landmarks could be placed by hand in `src/places.js` |
 | Trees, houses, boats and other aircraft cannot be hit | You fly through them | Leave it, unless he wants crashes there |

@@ -7,12 +7,12 @@ import { D, DELTA, EARTH, SOURCES, fill, latOf, lonOf, smooth, tileOf } from './
 const RAW = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, live = new Map();
 const canvas = (w, h) => { const c = new OffscreenCanvas(w, h); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const down = (s) => s >= 500 || s === 429, gone = (e) => e instanceof TypeError || down(e.status), nobody = () => Object.assign(new Error('no server answers'), { lost: true });      // a missing picture is an answer, a dead line is not
-/** A download with a limit on silence, not on slowness. After 15 s without one byte the line is dropped and asked again, once. */
+/** A download with a limit on silence, not on slowness. After 5 s without one byte the job gives up its place in the line (crew.js). After 15 s the download is dropped and asked again, once. */
 async function load(url, signal, again = true) {
-  if (signal?.aborted) throw new DOMException('stopped', 'AbortError'); const c = new AbortController(), stop = () => c.abort(); let t = 0; const beat = () => { clearTimeout(t); t = setTimeout(() => c.abort(new TypeError('silent')), 15e3); };
+  if (signal?.aborted) throw new DOMException('stopped', 'AbortError'); const c = new AbortController(), stop = () => c.abort(); let t = 0, u = 0; const hush = () => { clearTimeout(t); clearTimeout(u); }, beat = () => { hush(); u = setTimeout(() => signal?.quiet?.(), 5e3); t = setTimeout(() => c.abort(new TypeError('silent')), 15e3); };
   signal?.addEventListener('abort', stop, { once: true }); beat();
   try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) return { ok: false, status: r.status }; const parts = [], q = r.body.getReader(); for (;;) { const { done, value } = await q.read(); if (done) break; beat(); parts.push(value); } return { ok: true, status: r.status, blob: new Blob(parts, { type: r.headers.get('content-type') ?? '' }) }; }
-  catch (e) { if (again && e.message === 'silent') return load(url, signal, false); throw e; } finally { clearTimeout(t); signal?.removeEventListener('abort', stop); }
+  catch (e) { if (again && e.message === 'silent') return load(url, signal, false); throw e; } finally { hush(); signal?.removeEventListener('abort', stop); }
 }
 const get = async (url, signal) => { const r = await load(url, signal); if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status }); return createImageBitmap(r.blob, RAW); };
 
@@ -50,13 +50,14 @@ export async function heights(x, y, z, signal) {
   else await Promise.all([0, 1, 2, 3].map(async (i) => { const b = await get(fill(SOURCES.heightBackup.url, z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)), signal).catch((e) => { if (e.name === 'AbortError') throw e; if (gone(e)) dead++; return null; }); if (!b) return; g.drawImage(b, (i & 1) * 256, (i >> 1) * 256, 256, 256); b.close(); }));
   if (dead === 4 && (!r || down(r.status))) throw nobody();
   const d = g.getImageData(0, 0, n, n).data, out = new Float32Array(n * n); for (let i = 0, k = 0; i < out.length; i++, k += 4) out[i] = d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768; if (!r?.ok) for (let i = 0; i < out.length; i++) if (out[i] < 0) out[i] = 0;
-  if (z >= 8) flatten(out, x, y, z, n); return out;
+  if (z >= 7) flatten(out, x, y, z, n); return out;
 }
-function flatten(h, x, y, z, n) {                          // press the ground level under each runway and ease it back over 400 m
+/** Press the ground level under each runway and ease it back over 400 m. A far tile is drawn with 64 points across, a kilometre or more apart: there the level part is made wide enough for those points to land on it, or a hill between two of them covers the runway. */
+function flatten(h, x, y, z, n) {
   for (const r of RUNWAYS) {
-    const a = tileOf(...r.le, z), b = tileOf(...r.he, z), mpp = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / n, c = clearance(r), p = 1900 / (mpp * n); if (Math.max(a[0], b[0]) + p <= x || Math.min(a[0], b[0]) - p >= x + 1 || Math.max(a[1], b[1]) + p <= y || Math.min(a[1], b[1]) - p >= y + 1) continue;
+    const a = tileOf(...r.le, z), b = tileOf(...r.he, z), mpp = (EARTH * Math.cos(r.le[0] * D)) / 2 ** z / n, c = clearance(r), gap = mpp * n / 64, near = z < 12 ? Math.max(200, 1.5 * gap) : 200, far = near + Math.max(400, z < 12 ? gap : 0), p = (1300 + far) / (mpp * n); if (Math.max(a[0], b[0]) + p <= x || Math.min(a[0], b[0]) - p >= x + 1 || Math.max(a[1], b[1]) + p <= y || Math.min(a[1], b[1]) - p >= y + 1) continue;
     const ax = (a[0] - x) * n, ay = (a[1] - y) * n, bx = (b[0] - x) * n, by = (b[1] - y) * n, L = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L, uy = (by - ay) / L;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, side = (px * -uy + py * ux) * mpp, s = Math.abs(side), o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(200, 600, Math.hypot(Math.max(0, s - (side < 0 ? c.left : c.right) * Math.sign(side) - 0), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, side = (px * -uy + py * ux) * mpp, s = Math.abs(side), o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(near, far, Math.hypot(Math.max(0, s - (side < 0 ? c.left : c.right) * Math.sign(side) - 0), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
   }
 }
 /** Half as many heights each way, for phones. Each keeps the middle of the four it replaces. */
@@ -88,6 +89,6 @@ const JOBS = {
 };
 const WET = 11;                                           // coarser pictures are too far away for a river to shine
 self.onmessage = async ({ data: { id, job, args, stop } }) => {
-  if (stop) return live.get(id)?.abort(); const c = new AbortController(); live.set(id, c);
+  if (stop) return live.get(id)?.abort(); const c = new AbortController(); live.set(id, c); c.signal.quiet = () => self.postMessage({ id, quiet: 1 });
   try { const [out, move] = await JOBS[job](args, c.signal); if (c.signal.aborted) throw new DOMException('stopped', 'AbortError'); self.postMessage({ id, out }, move); } catch (e) { self.postMessage({ id, error: e.message || String(e), abort: e.name === 'AbortError', lost: !!e.lost }); } finally { live.delete(id); }
 };
