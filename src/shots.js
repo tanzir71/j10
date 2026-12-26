@@ -16,6 +16,8 @@ export const SHOTS = {
   field: { start: 'dhaka', jet: 'j10c', kind: 'air', lat: 23.8525, lon: 90.3895, alt: 120, hdg: 122, spd: 120, bank: -8 },
   apron: { start: 'dhaka', jet: 'yak130', kind: 'air', lat: 23.85245, lon: 90.39298, alt: 48, hdg: 98, spd: 110 },
   towers: { start: 'phangnga', jet: 'j10c', lat: 8.262, lon: 98.4985, alt: 90, hdg: 342, spd: 190, run: 1 },
+  gorge_rain: { start: 'everest', jet: 'j10c', sky: 'rain', lat: 28.600, lon: 83.6440, alt: 2330, hdg: 176, spd: 200, bank: -14, deck: 2600 },
+  gorge: { start: 'everest', jet: 'j10c', lat: 28.600, lon: 83.6440, alt: 2330, hdg: 176, spd: 200, bank: -14, clear: .3, deck: 2600 },
   hercules: { start: 'phangnga', jet: 'c130j', lat: 8.14, lon: 98.49, alt: 420, hdg: 4, spd: 135, bank: -12 },
   turbolet: { start: 'dhaka', jet: 'l410', kind: 'air', lat: 23.394, lon: 90.236, alt: 130, hdg: 20, spd: 90, bank: 14 },
   hangar: { ui: 'start', start: 'coxs', jet: 'c130j', circle: { yaw: -.95, pitch: .06, dist: 25 }, kind: 'air', lat: 21.6, lon: 91.9, alt: 900, hdg: 172, spd: 140 },

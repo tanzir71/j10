@@ -23,7 +23,7 @@ Where the code and this page disagree, the code wins.
 | `src/life.js` | Boats with wakes, launches on the Meghna, egrets and kites |
 | `src/company.js` | The wingman, and airliners with their contrails |
 | `src/touch.js` | Two thumbs: the stick, the throttle and the brake button, and the test for a phone |
-| `src/routes.js` | The six routes, as plain data, and the class that follows one |
+| `src/routes.js` | The seven routes, as plain data, and the class that follows one |
 | `src/logbook.js`, `src/replay.js` | What you have flown, in local storage, and the last 30 seconds of it |
 | `src/noise.js` | One small 3D noise picture shared by the ground and the planting |
 | `src/sky.worker.js`, `src/warm.js` | Unpacks the sky and the waves, compiles shaders in the background |
@@ -91,7 +91,7 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 - The wingman flies in the jet's own scene, so he stays as sharp as you do. He is left out of the shadow picture, which only reaches 11 m round your jet.
 - An airliner more than 5 km away flies straight on for seven frames, then takes its true place again. The step is far below a pixel.
 
-**A new route is one entry** in `ROUTES` in `src/routes.js`: a start, a speed for each jet, and points with a height, a name and a line of text. Check each leg against the ground, because the line between two points can cross a hill.
+**A new route is one entry** in `ROUTES` in `src/routes.js`: a start, a speed for each plane, and points with a height, a name and, where there is something to say, a line of text. `quick: 1` puts you back in the air a few seconds earlier after a crash instead of ending the flight (`rewind()` in `src/main.js`, which reads the replay film). `deck` in the start lifts the clouds and the rain by that many metres, for a high valley. Check each leg against the ground, because the line between two points can cross a hill.
 
 **A new place is one line** in `STARTS`: position, height, speed, heading, haze, wind. A new sight is one line in `SIGHTS`. A new runway is one line in `RUNWAYS`.
 
@@ -217,7 +217,7 @@ Figma has every screen as editable layers: https://www.figma.com/design/8cWaGfam
 
 `node tools/figma-export.mjs out.html handover/screens start,map` makes both again after a change: pictures, and one HTML file that Figma can import as layers.
 
-Pictures in `handover/screens/`: `start`, `hercules`, `turbolet`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
+Pictures in `handover/screens/`: `start`, `gorge`, `gorge_rain`, `hercules`, `turbolet`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
 
 ## Models
 

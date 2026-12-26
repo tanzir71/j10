@@ -9,6 +9,8 @@ export class Replay {
   note(dt, s, at) {
     this.t += dt; if (this.t < this.due) return; this.due = this.t + 1 / RATE; const o = { t: this.t, at: [...at], h: s.p[1], q: [...s.q], wow: s.wow, wind: [...s.c.wind] }; for (const k of NUM) o[k] = s[k]; for (const k of VEC) o[k] = [...(s[k] ?? [0, 0, 0])]; for (const k of STICK) o[k] = s.c[k]; this.b.push(o); if (this.b.length > KEEP) this.b.shift();
   }
+  /** Forget everything after note k: the flight goes on from there. */
+  cut(k) { this.b.length = k + 1; this.t = this.b[k].t; this.due = this.t + 1 / RATE; }
   get length() { const b = this.b; return b.length > 1 ? b[b.length - 1].t - b[0].t : 0; }
   /** Write the moment x seconds from the start of the film into jet g. Returns where it was. */
   read(x, g) {

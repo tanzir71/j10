@@ -16,7 +16,7 @@ export class Sound {
     const noise = (type, f, q, b = white) => { const s = a.createBufferSource(); s.buffer = b; s.loop = true; const k = filter(type, f, q), g = gain(this.out); s.connect(k).connect(g); s.start(0, Math.random() * 3); return { s, k, g }; }, tone = (type, f, to) => { const o = a.createOscillator(); o.type = type; o.frequency.value = f; const g = gain(to); o.connect(g); o.start(); return { o, g }; };
     // the engine goes through one set of filters: weight from behind, hiss and whine from ahead, and the far air that eats the top
     this.eng = gain(this.out); this.far = filter('lowpass', 16000, .4); this.low = filter('lowshelf', 170); this.top = filter('highshelf', 2600); this.low.connect(this.top).connect(this.far).connect(this.eng);
-    this.rush = noise('lowpass', 900); this.hiss = noise('bandpass', 4200, .5); this.shake = noise('lowpass', 75, 1.4, beat); this.rattle = noise('bandpass', 260, 1.2, beat); this.tyre = noise('lowpass', 170, .8, beat); this.hum = noise('bandpass', 850, .8); this.breeze = noise('lowpass', 420, .5, beat);
+    this.rush = noise('lowpass', 900); this.hiss = noise('bandpass', 4200, .5); this.shake = noise('lowpass', 75, 1.4, beat); this.rattle = noise('bandpass', 260, 1.2, beat); this.tyre = noise('lowpass', 170, .8, beat); this.hum = noise('bandpass', 850, .8); this.breeze = noise('lowpass', 420, .5, beat); this.brush = noise('bandpass', 520, .45, beat);
     { const k = filter('lowpass', 420, .5), g = gain(this.low), s = a.createBufferSource(); s.buffer = white; s.loop = true; s.connect(k).connect(g); s.start(); this.spare = g; }
     this.fan = [tone('sine', 1800, this.top), tone('triangle', 2700, this.top)]; { const k = filter('bandpass', 700, 1.5); k.connect(this.out); this.motor = tone('sawtooth', 205, k); } this.beep = tone('sine', 1100, this.out);
     { // the propellers: two banks a little apart, so they beat against each other as real ones do, and the air each blade throws back
@@ -44,6 +44,8 @@ export class Sound {
     // air over the skin: loudness goes with the square of the speed
     const air = still ? 0 : Math.min(2.6, fast) * (s.M > .94 && s.M < 1 ? 1.4 : 1 - .5 * ease(1, 1.08, s.M)) * (1 + .9 * clamp((s.a * 57.3 - 11) / 12, 0, 1) + .5 * s.air + .35 * s.gear + .2 * s.flap);
     const gust = still ? 0 : clamp((s.ax ?? 0) / 15, -1, 1); set(this.rush.g.gain, .11 * air + .10 * Math.abs(gust) * Math.min(1.4, fast + .3)); set(this.rush.k.frequency, Math.min(5200, 380 + 9 * s.ias)); set(this.hiss.g.gain, .05 * Math.max(0, air - .25)); set(this.breeze.g.gain, .035 * Math.min(2, (wind / 7) ** 2) * (still ? 1 : 1 - ease(20, 60, s.V)));
+    // rock or treetops close by throw the noise back at you
+    { const c = still ? 0 : ear.close ?? 0; set(this.brush.g.gain, .85 * c * c * Math.min(1.3, .35 + fast), .12); set(this.brush.k.frequency, 380 + 620 * c, .12); }
     set(this.shake.g.gain, still ? 0 : 1.7 * b); set(this.shake.s.playbackRate, .8 + .5 * b); set(this.rattle.g.gain, still ? 0 : .5 * b * b);
     const roll = s.wow && !still ? clamp(s.V / 70, 0, 1.1) : 0; set(this.tyre.g.gain, 1.0 * roll); set(this.tyre.s.playbackRate, .5 + 1.1 * roll); set(this.hum.g.gain, .055 * roll * roll);
     L.rain?.forEach((l) => { set(l.g.gain, wet * (still ? .4 : .26 + .5 * clamp(s.V / 190, 0, 1))); set(l.s.playbackRate, still ? 1 : 1 + .28 * clamp(s.V / 220, 0, 1)); });

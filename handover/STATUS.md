@@ -273,6 +273,20 @@ Not checked: how the turning feels under a thumb on a real phone, or on a gamepa
 
 Not checked: how the propellers sound to a person, and a real phone.
 
+## The low valley run. 26 December 2026
+
+**You can now** fly down the Kali Gandaki gorge in Nepal, the first entry under Routes: 60 km along the river from Jomsom to Beni, with Dhaulagiri on the right and Annapurna on the left. Five minutes in the J-10C. No score and no clock.
+
+- The river and its height were measured every 5 km on the height tiles the game draws. The line at the narrowest part says about 500 metres, because that is what the tiles give 300 m above the water (529 m).
+- **Hitting the ground costs a few seconds, not the flight.** In the gorge you are back in the air at least five seconds earlier, at a moment with clear air ahead. On every other flight the crash screen offers "A few seconds earlier" first (`Backspace`). In the gorge `Backspace` starts again from the top, in 0.1 s here.
+- Close to rock or treetops you hear the rush come back at you, and the picture trembles a little. It follows Camera sway.
+- Rain works at this height: a start can lift the cloud layer (`deck`). Before, the way down would have been blind.
+- In rain, far mountains now fade into the sky behind them. They used to stand out white.
+
+Flown from end to end by a script in the J-10C, clear and in rain, 58 fps at medium on this computer. The C-130J and L-410 were flown for part of it. Dust behind a low jet was tried and taken out: it looked hard-edged and hardly showed on pale sand.
+
+Not checked: how hard it is for a person, and a real phone.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.

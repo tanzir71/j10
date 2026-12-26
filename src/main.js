@@ -31,7 +31,7 @@ const world = new World(renderer, PHONE), view = new View(renderer, world), hud 
 let s = new Jet(JETS.j10c), at = [23.8, 90.4], nav = null, mode = 'loading', acc = 0, last = 0, trail = [], trailT = 0, gearTo = 0, flapTo = 0, td = null, tdT = 0, agl = 1000, mapT = 0, wind = windFrom(300, 6), sunAt = { az: 260, el: 25 }, follow = null, back = null, touch = -99;
 const log = new Logbook(!shot), film = new Replay(), theRoute = () => (opt.tab === 'routes' && !shot ? ROUTES.find((x) => x.id === opt.route && canFly(x.id, opt.jet)) ?? ROUTES[0] : null);
 /** What the start screen has picked: a place, or the first metres of a route. */
-const origin = () => { const r = theRoute(); return r ? { ...r.start, name: r.name, route: r } : STARTS.find((x) => x.id === opt.start) ?? STARTS[0]; };
+const origin = () => { const r = theRoute(); return r ? { ...r.start, name: r.name, route: r, quick: r.quick } : STARTS.find((x) => x.id === opt.start) ?? STARTS[0]; };
 
 const clock = shot ? shot.clock ?? 4000 : (Date.now() / 1000) % 86400;       // boats and airliners go by the time of day
 let lens = 1;
@@ -47,9 +47,11 @@ addEventListener('resize', size);
 
 const act = {
   key(c) {
-    if (c === 'Escape' || c === 'KeyP') { if (mode === 'fly') act.pause(); else if (mode === 'pause') act.resume(); else if (mode === 'replay') act.live(); return; } if (c === 'KeyR' && (mode === 'fly' || mode === 'replay')) return mode === 'fly' ? act.replay() : act.live(); if (c === 'KeyM' && mode === 'fly') return act.map(); if (mode !== 'fly') return;
+    if (c === 'Escape' || c === 'KeyP') { if (mode === 'fly') act.pause(); else if (mode === 'pause') act.resume(); else if (mode === 'replay') act.live(); return; } if (c === 'KeyR' && (mode === 'fly' || mode === 'replay')) return mode === 'fly' ? act.replay() : act.live(); if (c === 'KeyM' && mode === 'fly') return act.map(); if (c === 'Backspace' && mode === 'crash') return act.rewind(); if (mode !== 'fly') return; if (c === 'Backspace' && arrive?.w.quick) return act.again();
     if (c === 'KeyG' && !s.wow) { gearTo = gearTo ? 0 : 1; if (thumbs.on && s.j.flapCL) flapTo = gearTo; } if (c === 'KeyF') flapTo = flapTo >= 1 ? 0 : flapTo + .5; if (c === 'KeyV') { opt.far = opt.far < .9 ? 1 : opt.far < 1.3 ? 1.7 : .72; view.far = opt.far; save(); } if (c === 'KeyH') { hud.on = hud.on ? 0 : 1; ui.quiet(!hud.on); }
   },
+  /** After a crash: a few seconds earlier, in the same flight. */
+  rewind() { log.undo(); if (!rewind()) act.again(); },
   wheels() { act.key('KeyG'); }, reload() { location.reload(); },
   wheel(d) { view.far = opt.far = clamp(opt.far * (1 + d * .0008), .62, 3); save(); },
   async set(k, v) { if (k === 'stand') { stand = v; return; } const was = opt[k]; opt[k] = v; if (k === 'detail') { opt.hand = 1; opt.soft = 1; } if (k === 'tab') opt.clear = origin().clear; save(); if (k === 'jet' || (k === 'tab' && was !== v)) { ui.show('start', opt); if (k === 'jet' && !view.have.has(v)) ui.fetching(JETS[v].name, view.preload(v)); return begin(); } if (k === 'sky' && mode === 'start') return begin(); look(); },
@@ -64,7 +66,7 @@ const act = {
   replay() {
     if (mode === 'replay') return; if (film.length < 3) return ui.hint('Fly a little first. Then there is something to watch', 4000); back = { s, at, agl, nav, mode, look: { ...input.look } }; s = new Jet(s.j); mode = 'replay'; input.live = false; filmT = 0; standKey = ''; view.mode = 'stand'; view.post = { f: 0, d: 30 }; view.wing.reset(back.agl > 60); hud.clear(); ui.show('replay', { kind: stand });
   },
-  live() { if (mode !== 'replay') return; const b = back; back = null; ({ s, at, agl, nav } = b); mode = b.mode; view.mode = 'chase'; view.post = null; world.film.cut(); view.wing.reset(agl > 140 && s.gear < .5); if (mode === 'crash') ui.show('crash', { why }); else if (td?.shown && s.wow) { mode = 'fly'; input.live = true; ui.show('landing', { td, units: opt.units }); } else act.pause(); },
+  live() { if (mode !== 'replay') return; const b = back; back = null; ({ s, at, agl, nav } = b); mode = b.mode; view.mode = 'chase'; view.post = null; world.film.cut(); view.wing.reset(agl > 140 && s.gear < .5); if (mode === 'crash') ui.show('crash', { why, back: film.length > 6 }); else if (td?.shown && s.wow) { mode = 'fly'; input.live = true; ui.show('landing', { td, units: opt.units }); } else act.pause(); },
   steer(id) { follow = null; nav = target(id); if (mode === 'start') act.fly(); else act.resume(); },
   async jump(id) { log.end(); ui.show('loading'); mode = 'loading'; const t = target(id); if (t.runway) await begin({ kind: 'final', rwy: id, dist: 9000, to: id, name: `Near ${t.name}` }); else { const b = 200, p = offset(t.at, b, Math.max(16000, t.h * 5)); await begin({ kind: 'air', at: p, alt: Math.max(900, t.h * .85), spd: 210, hdg: bearing(p, t.at), to: id, name: `Near ${t.name}` }); } act.fly(); },
 };
@@ -76,14 +78,14 @@ const never = new Promise(() => {});
 /** Put the jet where a flight starts. Resolves when the ground around it has arrived; the start screen does not wait for that. A newer call cancels an older one. */
 async function begin(from) {
   const w = { ...(from ?? origin()), ...(shot ?? {}) }, id = shot?.jet ?? opt.jet, me = ++ticket, was = at; let ok; landed = new Promise((f) => { ok = f; }); arrive = null; there = seen = false; await view.setJet(id); if (me !== ticket) return never;
-  const me_ = PLANES[id]; if (!shot && w.kind === 'air') { if (w.low && w.alt > (me_.high ?? 1e9)) Object.assign(w, w.low); w.alt = Math.min(w.alt, me_.high ?? 1e9); w.spd = Math.min(w.spd, me_.fast ?? 1e9); } s = new Jet(JETS[id]); s.eager = me_.eager; s.nimble = me_.nimble; s.spry = me_.spry ?? 1; swift = 1; input.keep = null; input.off = false; input.held = 0; s.fuel = s.j.fuel * .8; trail = []; td = null; input.pitch = input.roll = input.yaw = 0; input.look.yaw = input.look.pitch = 0; follow = w.route ? new Follow(w.route) : null; nav = follow ? follow.point : target(w.to); film.clear(); touch = -99; flapTo = 0;
+  const me_ = PLANES[id]; if (!shot && w.kind === 'air') { if (w.low && w.alt > (me_.high ?? 1e9)) Object.assign(w, w.low); w.alt = Math.min(w.alt, me_.high ?? 1e9); w.spd = Math.min(w.spd, me_.fast ?? 1e9); } s = new Jet(JETS[id]); s.eager = me_.eager; s.nimble = me_.nimble; s.spry = me_.spry ?? 1; swift = 1; input.keep = null; input.off = false; input.held = 0; s.fuel = s.j.fuel * .8; trail = []; td = null; input.pitch = input.roll = input.yaw = 0; input.look.yaw = input.look.pitch = 0; follow = w.route ? new Follow(w.route) : null; nav = follow ? follow.point : target(w.to); film.clear(); touch = -99; flapTo = 0; hug = hugTo = 0;
   if (w.kind === 'runway') { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he); at = offset(r.le, h, 60); s.park(r.elev, h * DEG); input.lever = 0; input.ab = 0; gearTo = 1; flapTo = s.j.flapCL ? .5 : 0; }
   else if (w.kind === 'final') { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he), g = -3 * DEG; s.gear = gearTo = 1; s.flap = flapTo = s.j.flapCL ? 1 : 0; s.fuel = s.j.fuel * .3;
     if (w.rolled) { at = offset(r.le, h, w.rolled); s.park(r.elev, h * DEG); s.v = [Math.sin(h * DEG) * 30, 0, -Math.cos(h * DEG) * 30]; } else { const a = s.j.aApp, m = s.mass, cl = JETS[id].CLmax * Math.sin((Math.PI / 2) * (a / s.j.aCLmax)) + s.flap * (s.j.flapCL ?? 0), h0 = r.elev + Math.tan(-g) * (w.dist + 300) + 2, V = Math.sqrt((2 * m * G * Math.cos(g)) / (isa(h0).rho * s.j.S * cl)); at = offset(r.le, h + 180, w.dist); s.trim(h0, V, h * DEG, g); input.lever = .34; } input.ab = 0; if (w.rolled) input.lever = 0; s.core = input.lever; }
-  else { /* in rain a low start begins under the cloud, or there is nothing to see */ at = [w.lat ?? w.at[0], w.lon ?? w.at[1]]; s.trim(opt.sky === 'rain' && w.wet && w.alt > 520 && w.alt < 3000 ? 520 : w.alt, w.spd, w.hdg * DEG, 0, (w.bank ?? 0) * DEG); input.lever = s.j.wet ? .52 : .78; input.ab = 0; s.core = input.lever; gearTo = 0; }
+  else { /* in rain a low start begins under the cloud, or there is nothing to see */ at = [w.lat ?? w.at[0], w.lon ?? w.at[1]]; s.trim(opt.sky === 'rain' && !w.deck && w.wet && w.alt > 520 && w.alt < 3000 ? 520 : w.alt, w.spd, w.hdg * DEG, 0, (w.bank ?? 0) * DEG); input.lever = s.j.wet ? .52 : .78; input.ab = 0; s.core = input.lever; gearTo = 0; }
   s.step(1e-4); if (w.kind === 'air' || (w.kind === 'final' && !w.rolled)) { const v = s.ias; if (w.kind === 'air') { s.c.speed = v; s.step(1e-4); s.c.speed = null; s.core = input.lever = s.c.core; s.c.ab = 0; } if (!thumbs.on) input.keep = v; }       // begin with the power that keeps this speed
   if (shot) { if (shot.bank) s.n = shot.n ?? 1 / Math.cos(shot.bank * DEG); if (shot.ab || shot.power) { s.ab = shot.ab ?? 0; s.core = 1; input.lever = 1; } if (shot.look) [view.look.yaw, view.look.pitch] = [view.look.ty, view.look.tp] = shot.look; if (shot.lift) { const r = RUNWAYS.find((x) => x.id === w.rwy), h = bearing(r.le, r.he); at = offset(r.le, h, 1250); s.trim(r.elev + shot.lift, 88, h * DEG, 9 * DEG); s.gear = 1; s.step(1e-4); } }
-  { const st = origin(), [f, v] = opt.sky === 'rain' ? w.wet ?? st.wet : w.wind ?? st.wind; wind = windFrom(f, v); sunAt = sunFor(w.kind === 'air' ? w.hdg : s.hdg / DEG); }
+  { const st = origin(), [f, v] = opt.sky === 'rain' ? w.wet ?? st.wet : w.wind ?? st.wind; wind = windFrom(f, v); sunAt = sunFor(w.kind === 'air' ? w.hdg : s.hdg / DEG); world.deck = w.deck ?? 0; }
   view.wing.reset(w.kind !== 'runway' && w.kind !== 'final'); world.film.cut(); look(); view.mode = shot && !shot.circle ? 'chase' : 'circle'; view.still = !!shot; Object.assign(view.orbit, shot?.circle ?? { yaw: -.9, pitch: .08, dist: 25 }); if (mode === 'loading' && !first) view.mode = 'chase';
   const far = first || distance(was, at) > 3000; still_ = 0; since = performance.now(); if (far) { world.veil = first ? 1 : Math.max(world.veil, .01); world.left = true; } first = false; arrive = ok; arrive.w = w; return landed;
 }
@@ -101,7 +103,7 @@ const under = () => onRunway(at, 6)?.r.elev ?? Math.max(0, world.heightAt(...at)
 function sim(dt) {
   input.update(dt, s.wow, s); input.apply(s.c); view.look.ty = input.look.yaw; view.look.tp = input.look.pitch; s.flap += clamp(flapTo - s.flap, -.35 * dt, .35 * dt); s.gear += clamp(gearTo - s.gear, -.3 * dt, .3 * dt);
   const on = onRunway(at, 6), hh = on ? on.r.elev : under(); s.ground = hh; const was = s.wow; acc += dt; s.c.wind = s.wow ? [0, 0, 0] : airAt(world.local[0], -world.local[1], agl, world.time, wind, world.wet > .5); let n = 0; while (acc >= STEP && n++ < 12) { s.step(STEP); acc -= STEP; } if (n >= 12) acc = 0;
-  move(dt); agl = s.p[1] - hh - (s.j.gearH - .12);
+  move(dt); agl = s.p[1] - hh - (s.j.gearH - .12); hugging(dt);
   film.note(dt, s, at); if ((logT += dt) > .5) { const q = log.tick(logT, s, at); logT = 0; if (q) ui.hint(`${q.name}, a new place in your logbook`, 5000, 1); } if (follow && !follow.done) way();
   if ((trailT += dt) > 4) { trailT = 0; trail.push([...at]); if (trail.length > 400) trail.shift(); }
   if (s.wow && !was) { if (s.sink > 6.5 || Math.abs(s.phi) > 25 * DEG) return end('Too hard for the wheels.'); if (on && s.V > 30) { td = { sink: Math.max(0, s.sink), x: 0, y: on.y, ias: s.ias, name: '' }; const f = Math.cos(s.hdg - on.hdg * DEG) > 0; td.x = f ? on.x : on.r.len - on.x; td.name = `${on.r.name}, runway ${on.r.no[f ? 0 : 1]}`; tdT = 0; if (world.time - touch > 8) log.land(td); touch = world.time; } }
@@ -109,7 +111,19 @@ function sim(dt) {
   if (s.gear < .99 && s.p[1] - hh < 1) end(hh < .5 ? 'You met the sea.' : 'You met the ground.');
 }
 let why = '', stand = 'side', standKey = '', filmT = 0, filmN = 0, logT = 0; const _spot = new THREE.Matrix4();
-function end(w) { why = w; mode = 'crash'; input.live = false; thumbs.release(); log.crash(w); sound.thump(1); ui.show('crash', { why }); }
+function end(w) { why = w; sound.thump(1); thumbs.release(); if (arrive?.w.quick) { if (rewind()) ui.hint(`${w} Back a few seconds${thumbs.on ? '' : '. <kbd>Backspace</kbd> starts again from the top'}`, 4500); else act.again(); return; } mode = 'crash'; input.live = false; log.crash(w); ui.show('crash', { why, back: film.length > 6 }); }
+/** Back in the air, at least five seconds before the end, at a moment when the way ahead was clear. False when the film does not reach that far. */
+function rewind() {
+  const b = film.b, T = b.length && b[b.length - 1].t, open = (o) => o.h - o.ground > 40 && [1.2, 2.4, 3.6].every((t) => { const R = 6371000 * DEG, g = world.heightAt(o.at[0] - o.v[2] * t / R, o.at[1] + o.v[0] * t / (R * Math.cos(o.at[0] * DEG))); return g === null || g === undefined || o.h + o.v[1] * t - Math.max(0, g) > 30; });
+  let k = b.length - 1; while (k >= 0 && (T - b[k].t < 5 || !open(b[k]))) k--; if (k < 0) return false; film.cut(k); at = film.read(film.length, s); Object.assign(s, { aRef: s.a, aRate: 0, roll: 0, hold: null, wow: false }); s.c.speed = null; acc = 0; td = null; touch = -99; gearTo = s.gear > .5 ? 1 : 0; flapTo = Math.round(s.flap * 2) / 2;
+  input.pitch = input.roll = input.yaw = 0; input.held = 0; input.off = false; input.lever = s.core; input.ab = s.ab; input.keep = thumbs.on ? null : Math.max(s.floor, s.ias); s.ground = under(); agl = s.p[1] - s.ground - (s.j.gearH - .12); trail.splice(-1); view.mode = 'chase'; world.film.cut(); view.wing.reset(s.gear < .5); if (mode !== 'fly') ui.show('flight'); mode = 'fly'; input.live = true; ui.blink(); return true;
+}
+/** How close the land is beside or below you, 0 to 1. Asked a few times a second. You hear it, and the picture trembles a little. */
+let hug = 0, hugTo = 0, hugT = 0;
+function hugging(dt) {
+  if ((hugT -= dt) < 0) { hugT = .1; let d = agl; const tr = Math.atan2(s.v[0], -s.v[2]) / DEG; if (agl < 1500) for (const sd of [-90, 90]) for (const m of [45, 90, 150, 220]) if ((world.heightAt(...offset(at, tr + sd, m)) ?? -99) > s.p[1] - 8) { d = Math.min(d, m); break; } hugTo = clamp(1 - (d - 12) / 190, 0, 1) * clamp((s.V * PLANES[s.j.id].brisk - 70) / 130, 0, 1) * (s.gear > .5 ? .3 : 1); }
+  hug += (hugTo - hug) * Math.min(1, dt * 6); view.close = hug;
+}
 /** Along a route: the next mark, and a line about each place as it comes up. */
 function way() { const e = follow.step(at, Math.atan2(s.v[0], -s.v[2]) / DEG, s.V, !!td && s.wow && s.V < 40); if (e === 'say') ui.hint(follow.point.say, 11000); else if (e) { nav = follow.point; if (e === 'end') { log.route(follow.r.name); if (!s.wow) ui.hint('That is the whole route. Fly on, or press <kbd>Esc</kbd> to pick another', 9000); } } }
 /** One frame of the replay: put the copy of the jet where the real one was, and move the camera to its stand. */
@@ -137,7 +151,7 @@ function draw(dt) {
 const rate = q.has('fps') && { el: document.body.appendChild(Object.assign(document.createElement('div'), { className: 'rate' })), n: 0, ms: 0, N: 0, MS: 0, was: '', add(ms) { if (this.was !== 'fly') { this.was = 'fly'; return; } this.n++; this.ms += ms; if (this.ms < 1000) return; this.N += this.n; this.MS += this.ms; this.el.textContent = `${Math.round(this.n * 1000 / this.ms)} fps, ${Math.round(this.N * 1000 / this.MS)} this flight, ${opt.detail}`; this.n = this.ms = 0; } };
 function loop(t) { const ms = t - last, dt = clamp(ms / 1000, 0, .1); last = t; if (rate) { if (mode === 'fly') rate.add(ms); else { rate.was = mode; if (mode === 'start') rate.N = rate.MS = 0; } } if (mode === 'fly') { sim(dt); tune.add(ms); } else if (mode === 'replay') screen(dt); else if (mode === 'start') { if (there && world.veil === 0) world.peek(frame, s.hdg); view.orbit.t = (view.orbit.t ?? 0) + dt; view.orbit.yaw = -.9 + .45 * Math.sin(view.orbit.t * .06); } if (ui.open !== 'map' || !there) draw(mode === 'fly' || mode === 'start' || mode === 'loading' || mode === 'replay' ? dt : 0); listen(); requestAnimationFrame(loop); }
 /** The microphone is the camera. The wind it hears is the same gust that moves the jet and the trees. */
-function listen() { const p = view.camera.position, d = p.length(), still = view.mode === 'stand' && !!view.post?.place; sound.update(s, mode === 'fly' || mode === 'replay', { d: still ? d : d * 18.5 / PLANES[s.j.id].reach, tail: p.z / Math.max(d, .1), still, key: standKey + filmN, wet: world.wet, wind: Math.hypot(...airAt(world.local[0], -world.local[1], still ? 10 : agl, world.time, wind, world.wet > .5)) }); }
+function listen() { const p = view.camera.position, d = p.length(), still = view.mode === 'stand' && !!view.post?.place; sound.update(s, mode === 'fly' || mode === 'replay', { close: still || mode !== 'fly' ? 0 : hug, d: still ? d : d * 18.5 / PLANES[s.j.id].reach, tail: p.z / Math.max(d, .1), still, key: standKey + filmN, wet: world.wet, wind: Math.hypot(...airAt(world.local[0], -world.local[1], still ? 10 : agl, world.time, wind, world.wet > .5)) }); }
 
 window.GAME = { thumbs, sound, hud, log, film, screen, get follow() { return follow; }, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
 await Promise.all([document.fonts.load('14px "B612 Mono"'), document.fonts.load('14px B612'), document.fonts.load('700 14px B612')]).catch(() => { /* no letters of our own today: the browser has some */ }); net.on((v) => { ui.trouble(v); if (!v) since = performance.now(); });

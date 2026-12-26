@@ -24,6 +24,7 @@ h1 { font-size: 26px; line-height: 1.15; font-weight: 400; letter-spacing: -.01e
 .keys { padding: 28px 32px; width: 640px; } .keys table { width: 100%; border-collapse: collapse; margin-top: 16px; } .keys th { font: 11px/1.5 var(--mono); font-weight: 400; color: var(--dim); text-align: left; padding: 0 0 8px; } .keys td { padding: 7px 0; border-top: 1px solid var(--line); } .keys footer { margin-top: 18px; }
 /* long lines of small print */ .credits dl { display: grid; grid-template-columns: 150px 1fr; row-gap: 14px; margin-top: 18px; } .credits dt { color: var(--dim); } .credits dd { font-size: 12px; line-height: 1.6; } .credits a { color: inherit; text-underline-offset: 2px; }
 .card { position: absolute; left: 216px; bottom: 24px; width: 324px; padding: 20px 22px; } .card dl { display: grid; grid-template-columns: 1fr auto; row-gap: 5px; margin: 14px 0 12px; } .card dt { color: var(--dim); } .card dd { font-family: var(--mono); font-size: 12px; text-align: right; } .card footer { display: flex; gap: 18px; align-items: center; white-space: nowrap; }
+.blink { position: fixed; inset: 0; background: #07090b; opacity: 0; pointer-events: none; } .blink.on { animation: blink .7s ease-out; } @keyframes blink { 0%, 18% { opacity: 1; } }
 .black { position: absolute; inset: 0; background: #07090b; display: grid; place-content: center; justify-items: center; gap: 6px; } .black footer { margin-top: 20px; display: flex; gap: 22px; }
 
 /* logbook and replay */

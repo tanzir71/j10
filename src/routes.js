@@ -1,10 +1,27 @@
-// Six flights to follow. A route is a list of points: where, how high in metres, a name, and a line that shows as you come up to it. No score, no clock. Miss a point and the next one still works.
+// Seven flights to follow. A route is a list of points: where, how high in metres, a name, and a line that shows as you come up to it. No score, no clock. Miss a point and the next one still works.
 import { RUNWAYS, bearing, distance, offset, target } from './places.js';
 import { IDS, PLANES } from './planes.js';
 
 const CXB = RUNWAYS.find((r) => r.id === 'VGCB'), H = bearing(CXB.le, CXB.he), side = (along, right) => offset(offset(CXB.le, H, along), H + 90, right);
-// start: like a line in STARTS. spd: the speed the time on the card is worked out from, in m/s, one for each plane in the order of planes.js. high: metres you must be able to climb to.
+// start: like a line in STARTS. spd: the speed the time on the card is worked out from, in m/s, one for each plane in the order of planes.js. high: metres you must be able to climb to. quick: hit the ground and you are back in the air a few seconds earlier, at once.
+// deck: metres the cloud lies higher than usual.
+// The gorge: points every 5 km along the river, 220 m above it, measured on the height tiles.
 export const ROUTES = [
+  { id: 'gorge', name: 'Kali Gandaki gorge', where: 'Low along the river, walls on both sides', spd: [205, 195, 128, 84], quick: 1,
+    start: { kind: 'air', at: [28.834, 83.782], alt: 3250, spd: 195, hdg: 222, clear: .3, cloud: .2, deck: 2600, wind: [200, 8], wet: [200, 10] },
+    points: [
+      { at: [28.7798, 83.7250], h: 2940, name: 'Jomsom', say: 'Jomsom, 2,700 m up. Go down to the pale river bed and follow it. The lower you are, the faster it feels' },
+      { at: [28.7145, 83.6579], h: 2810, name: 'Tukuche', say: 'The river bed stays wide and nearly flat for 20 km. Get low while there is room' },
+      { at: [28.6848, 83.6197], h: 2760, name: 'Larjung', say: 'Dhaulagiri on your right, 8,167 m. Annapurna I on your left, 8,091 m. You are more than five kilometres below both' },
+      { at: [28.6500, 83.5967], h: 2710, name: 'Lete', say: 'Here the valley turns hard left and falls away. The gorge begins' },
+      { at: [28.6211, 83.6351], h: 2280, name: 'Ghasa' },
+      { at: [28.5802, 83.6451], h: 2030, name: 'The drop', say: 'The river falls more than four hundred metres in the next five kilometres. Go down with it' },
+      { at: [28.5387, 83.6506], h: 1610, name: 'Dana' },
+      { at: [28.4960, 83.6536], h: 1440, name: 'Tatopani', say: 'Tatopani. The name means hot water: springs come up beside the river' },
+      { at: [28.4580, 83.6263], h: 1315, name: 'The narrows', say: 'The narrowest part. Up here the walls are about 500 metres apart' },
+      { at: [28.4213, 83.5993], h: 1245, name: 'The last bends' },
+      { at: [28.3812, 83.5822], h: 1110, name: 'Galeshwar' },
+      { at: [28.3415, 83.5679], h: 1045, name: 'Beni', say: 'Beni. You have come right through the Himalaya, from north to south' }] },
   { id: 'wall', name: 'Dhaka to the northern wall', where: 'Up the Jamuna until the snow shows', spd: [330, 262, 280, 170],
     start: { kind: 'air', at: [24.00, 90.20], alt: 4000, spd: 245, hdg: 318, clear: .74, cloud: .26, wind: [160, 4], wet: [170, 10] },
     points: [
@@ -71,7 +88,7 @@ export class Follow {
   get point() { return this.done ? null : this.r.points[this.i]; }
   step(at, track, speed, down) {
     if (this.done) return ''; const P = this.r.points, p = P[this.i], d = distance(at, p.at), off = Math.abs(((bearing(at, p.at) - track + 540) % 360) - 180), last = this.i === P.length - 1;
-    if (this.said < this.i && d < Math.max(1500, speed * 22)) { this.said = this.i; return 'say'; }
+    if (this.said < this.i && d < Math.max(1500, speed * (this.r.quick ? 14 : 22))) { this.said = this.i; if (p.say) return 'say'; }
     let j = -1; if (p.runway) { if (down) j = this.i; } else if (d < 900 || (off > 90 && (last ? d < 9000 : distance(at, P[this.i + 1].at) < distance(p.at, P[this.i + 1].at)))) j = this.i;
     for (let k = this.i + 1; k < P.length; k++) if (!P[k].runway && distance(at, P[k].at) < 900) j = k;       // cut a corner and it catches up with you
     if (j < 0) return ''; this.i = j + 1; if (this.i >= P.length) { this.done = true; return 'end'; } return 'next';

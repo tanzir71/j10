@@ -17,7 +17,9 @@ export class Logbook {
   }
   land(td) { if (!this.now) return; this.now.landings.push({ at: td.name, sink: +td.sink.toFixed(2), long: Math.round(td.x), off: Math.round(Math.abs(td.y)) }); this.save(); }
   route(name) { if (this.now) { this.now.route = name; this.save(); } }
-  crash(why) { if (this.now) { this.now.crash = why; this.save(); } this.end(); }
+  crash(why) { this.last = this.now; if (this.now) { this.now.crash = why; this.save(); } this.end(); }
+  /** You went back a few seconds: the same flight goes on. */
+  undo() { if (this.last && !this.now) { this.now = this.last; delete this.now.crash; this.save(); } this.last = null; }
   totals() { const f = this.b.flights, by = (j) => f.reduce((a, x) => a + (x.jet === j ? x.air : 0), 0), l = f.flatMap((x) => x.landings); return { flights: f.length, landings: l.length, best: l.length ? Math.min(...l.map((x) => x.sink)) : null, hours: Object.fromEntries(IDS.map((id) => [id, by(id)])), seen: SIGHTS.filter((q) => this.b.seen[q.id]).length }; }
   /** One row for each flight, for a spreadsheet. */
   file() {
