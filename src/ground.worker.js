@@ -51,8 +51,10 @@ function flatten(h, x, y, z, n) {                          // press the ground l
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const px = i + .5 - ax, py = j + .5 - ay, t = px * ux + py * uy, side = (px * -uy + py * ux) * mpp, s = Math.abs(side), o = Math.max(0, -t, t - L) * mpp, f = 1 - smooth(200, 600, Math.hypot(Math.max(0, s - (side < 0 ? c.left : c.right) * Math.sign(side) - 0), o)); if (f > 0) h[j * n + i] += (r.elev - h[j * n + i]) * f; }
   }
 }
-function padded(h) {
-  const n = 512, w = n + 2, o = new Float32Array(w * w); if (!h) return o; for (let j = 0; j < n; j++) o.set(h.subarray((n - 1 - j) * n, (n - j) * n), (j + 1) * w + 1);
+/** Half as many heights each way, for phones. Each keeps the middle of the four it replaces. */
+function halved(h) { if (!h) return h; const o = new Float32Array(65536); for (let j = 0, k = 0; j < 256; j++) for (let i = 0; i < 256; i++, k++) { const q = j * 1024 + i * 2; o[k] = (h[q] + h[q + 1] + h[q + 512] + h[q + 513]) / 4; } return o; }
+function padded(h, n = 512) {
+  const w = n + 2, o = new Float32Array(w * w); if (!h) return o; for (let j = 0; j < n; j++) o.set(h.subarray((n - 1 - j) * n, (n - j) * n), (j + 1) * w + 1);
   for (let j = 1; j <= n; j++) { o[j * w] = o[j * w + 1]; o[j * w + n + 1] = o[j * w + n]; } o.copyWithin(0, w, 2 * w); o.copyWithin((n + 1) * w, n * w, (n + 1) * w); return o;
 }
 
@@ -68,13 +70,13 @@ const known = new Map();
 function level(x, y, z, signal) { const k = `${z}/${x}/${y}`; let p = known.get(k); if (!p) { p = heights(x, y, z).then((h) => ({ h, m: h && flatWater(h, 512, (EARTH * Math.cos(latOf(y + .5, z) * D)) / 2 ** z / 512) })); known.set(k, p); p.catch(() => known.delete(k)); if (known.size > 10) known.delete(known.keys().next().value); } return p; }
 const JOBS = {
   /** The picture, with fresh water marked in its fourth channel: 255 is land, 128 is water. */
-  async image([x, y, z], signal) {
-    const flip = { ...RAW, imageOrientation: 'flipY' }; if (z < WET) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, flip); return [b, [b]]; }
+  async image([x, y, z, lite], signal) {
+    const flip = { ...RAW, imageOrientation: 'flipY', ...(lite && { resizeWidth: 384, resizeHeight: 384, resizeQuality: 'medium' }) }; if (z < WET) { const [c] = await picture(x, y, z, signal), b = await createImageBitmap(c, flip); return [b, [b]]; }
     const up = Math.max(0, z - 12), k = 2 ** up, [[c, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> up, y >> up, z - up).catch(() => null)]); if (!l?.h) { const b = await createImageBitmap(c, flip); return [b, [b]]; }
     const A = g.getImageData(0, 0, 512, 512), a = A.data, w = waterIn(a, l.m, (x % k) * 512 / k, (y % k) * 512 / k, 1 / k); for (let i = 0; i < w.length; i++) a[i * 4 + 3] = 255 - 127 * w[i]; mown(a, x, y, z); const b = await createImageBitmap(A, flip); return [b, [b]];
   },
   async plant([x, y, z], signal) { const [[, g], l] = await Promise.all([picture(x, y, z, signal), level(x >> 1, y >> 1, 12)]), o = plant(x, y, g.getImageData(0, 0, 512, 512).data, l.h); return [o, [o.data.buffer, o.index.buffer]]; },
-  async height([x, y, z], signal) { const g = padded(await heights(x, y, z, signal)); return [g, [g.buffer]]; },
+  async height([x, y, z, lite], signal) { const h = await heights(x, y, z, signal), g = lite ? padded(halved(h), 256) : padded(h); return [g, [g.buffer]]; },
 };
 const WET = 11;                                           // coarser pictures are too far away for a river to shine
 self.onmessage = async ({ data: { id, job, args, stop } }) => {

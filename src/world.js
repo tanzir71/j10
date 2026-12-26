@@ -21,13 +21,14 @@ export { SOURCES } from './sources.js';
 const SKY = `${import.meta.env.BASE_URL}sky/`;
 
 // ---- pictures and heights: made by the ground workers, only wrapped for the graphics card here
+const tile = { lite: false, half: false };                 // lite: a phone keeps pictures of 384 and heights of 256, half: the graphics chip cannot smooth 32 bit heights, so it keeps them in 16
 class Imagery extends XYZTilesOverlay {
-  _init() { return super._init().then(() => { this.imageSource.fetchItem = async (t, signal) => { const tex = new THREE.Texture(await ask('image', t, signal)); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true; return tex; }; }); }
+  _init() { return super._init().then(() => { this.imageSource.fetchItem = async (t, signal) => { const tex = new THREE.Texture(await ask('image', [...t, tile.lite], signal)); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true; return tex; }; }); }
 }
 class Terrain extends TerrariumMeshPlugin {
   async loadRootTileset() {
     const root = await super.loadRootTileset(), grids = this._gridCache;
-    grids.fetchItem = async ([x, y, z], signal) => { const g = new THREE.DataTexture(await ask('height', [x, y, z], signal), 514, 514, THREE.RedFormat, THREE.FloatType); g.minFilter = g.magFilter = THREE.LinearFilter; g.needsUpdate = true; grids.stitchNeighbors(g, x, y, z); return g; };
+    grids.fetchItem = async ([x, y, z], signal) => { const h = await ask('height', [x, y, z, tile.lite], signal), n = Math.sqrt(h.length), g = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.FloatType); if (tile.half) g.internalFormat = 'R16F'; g.minFilter = g.magFilter = THREE.LinearFilter; g.needsUpdate = true; grids.stitchNeighbors(g, x, y, z); return g; };
     return root;
   }
   _createTerrainMesh(tile, subview) { const m = super._createTerrainMesh(tile, subview); m.material.dispose(); m.material = new Ground(); const key = Object.getOwnPropertySymbols(tile).find((k) => k.description === 'SOURCE_TILE'), [x, y, z] = tile[key] ?? [0, 0, 0]; { const la = latOf(y + .5, z), lo = lonOf(x + .5, z); m.material.tile.set(x % 64, 63 - (y % 64), z === 12 && la > 20.6 && la < 26.9 && lo > 87.3 && lo < 92.6 ? 1 : z > 7 && la < 20.6 ? 2 : 0); } return m; }
@@ -59,7 +60,7 @@ class Ground extends THREE.MeshBasicMaterial {            // colour only: light,
         if (diffuseColor.a > .90 && diffuseColor.a < .97) { float l = dot(diffuseColor.rgb, vec3(.3, .59, .11)), g = 1. - smoothstep(.4, 2.5, px); diffuseColor.rgb = mix(diffuseColor.rgb, l * vec3(1.10, 1.24, .56) * (.86 + .28 * n3(vGrid / 31.)) * (1. + g * .30 * (n3(vGrid * 1.1) - .5)), .62); }       // mown grass inside an airfield fence
         if (uTile.z == 1. && diffuseColor.a > .97 && vH > .9 && wet_ < .5 && px < 16.) {                         // paddy: small crooked plots with earth banks between them, each at its own stage. Only on flat open ground, never on groves or town
           vec3 q = sqrt(diffuseColor.rgb); float lum = dot(q, vec3(.3, .59, .11)), chroma = (max(q.r, max(q.g, q.b)) - min(q.r, min(q.g, q.b))) / max(lum, .01), open_ = smoothstep(.19, .25, lum) * (1. - smoothstep(.52, .62, lum)) * smoothstep(.10, .17, chroma) * (1. - smoothstep(9., 16., px));
-          if (open_ > 0.) { vec2 g = uTile.xy * 128. + (vE * 514. - 1.) / 4.; g += (n4(vec3(g * .8, 1.)).xy - .5) * .42; vec2 i = floor(g), f = fract(g); float a = h3(vec3(i, 3.)), b = h3(vec3(i, 5.)); if (a > .5) f = f.yx; float cut = .34 + .32 * b, n = a > .25 && a < .8 ? 3. : 2., yy = f.y * n, side = step(cut, f.x), k = h3(vec3(i * 3. + vec2(side, floor(yy)), 11.)), k2 = h3(vec3(i * 3. + vec2(side, floor(yy)), 17.)), e = min(min(min(f.x, 1. - f.x), abs(f.x - cut)) * 70., min(fract(yy), 1. - fract(yy)) * 70. / n), bund = (1. - smoothstep(.55, .75 + px * 1.2, e)) * (1. - smoothstep(1.6, 5., px));
+          if (open_ > 0.) { vec2 g = uTile.xy * 128. + (vE * float(textureSize(heightMap, 0).x) - 1.) * 128. / (float(textureSize(heightMap, 0).x) - 2.); g += (n4(vec3(g * .8, 1.)).xy - .5) * .42; vec2 i = floor(g), f = fract(g); float a = h3(vec3(i, 3.)), b = h3(vec3(i, 5.)); if (a > .5) f = f.yx; float cut = .34 + .32 * b, n = a > .25 && a < .8 ? 3. : 2., yy = f.y * n, side = step(cut, f.x), k = h3(vec3(i * 3. + vec2(side, floor(yy)), 11.)), k2 = h3(vec3(i * 3. + vec2(side, floor(yy)), 17.)), e = min(min(min(f.x, 1. - f.x), abs(f.x - cut)) * 70., min(fract(yy), 1. - fract(yy)) * 70. / n), bund = (1. - smoothstep(.55, .75 + px * 1.2, e)) * (1. - smoothstep(1.6, 5., px));
             vec3 c = diffuseColor.rgb, lush = vec3(.72, 1.16, .52), straw = vec3(1.20, 1.08, .86); vec3 t = mix(vec3(1.), mix(lush, straw, step(.52, k)), .30 + .5 * k2) * (.80 + .42 * k2); if (k > .955) { t = vec3(.62, .66, .60); wet_ = e > .8 && open_ > .7 && px < 3. ? 2. : 0.; } float rows = 1. + .16 * sin((a > .5 ? g.x : g.y) * 480.) * (1. - smoothstep(.08, .22, px)); diffuseColor.rgb = mix(c, c * t * rows * (.86 + .28 * n3(vGrid * 1.3) * (1. - smoothstep(.2, .8, px)) ), open_); diffuseColor.rgb = mix(diffuseColor.rgb, dot(c, vec3(.35, .5, .15)) * vec3(1.10, 1.07, .76) * (.7 + .6 * k), bund * open_ * .75); } }`);
       facing(s, 'canopy(relief(normalize(vFace)), normalize(vFace))', '(wet_ > 1.5 ? -.12 : wet_ > .5 ? -.6 : smoothstep(.15, .9, texture2D(heightMap, vE).x))', BUMP);
     };
@@ -139,8 +140,8 @@ class Veil extends Effect {
 }
 
 export class World {
-  constructor(renderer) {
-    this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 2, 1.2e6); this.sun = new THREE.Vector3(1, 0, 0); this.lat = 23.8; this.lon = 90.4; this.h = 1000; this.quality = ''; this.ready = this.open = false; this.rain = 0; this.wet = 0; this.local = [0, 0];
+  constructor(renderer, lite = false) {
+    tile.lite = lite; tile.half = !renderer.extensions.has('OES_texture_float_linear'); this.r = renderer; this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 2, 1.2e6); this.sun = new THREE.Vector3(1, 0, 0); this.lat = 23.8; this.lon = 90.4; this.h = 1000; this.quality = ''; this.ready = this.open = false; this.rain = 0; this.wet = 0; this.local = [0, 0];
     const overlay = new Imagery(SOURCES.image);
     this.ground = new Terrain({ ...SOURCES.height, overlay, applyOverlayTexture: true, unlit: true });
     this.tiles = new TilesRenderer(); this.tiles.registerPlugin(this.ground); this.tiles.errorTarget = 2; this.tiles.parseQueue.maxJobs = 48; this.setMemory(330); this.tiles.setCamera(this.camera); this.scene.add(this.tiles.group);

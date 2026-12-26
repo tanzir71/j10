@@ -13,6 +13,7 @@ import { SHOTS } from './shots.js';
 import { Follow, ROUTES } from './routes.js';
 import { Logbook } from './logbook.js';
 import { Replay } from './replay.js';
+import { PHONE, Thumbs } from './touch.js';
 
 const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), shot = SHOTS[q.get('shot')] ?? null, STEP = 1 / 120;
 const saved = (() => { try { return JSON.parse(localStorage.getItem('shongkhochil') || '{}'); } catch { return {}; } })();
@@ -21,7 +22,7 @@ const save = () => { if (!shot) try { localStorage.setItem('shongkhochil', JSON.
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), logarithmicDepthBuffer: true, antialias: false, stencil: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = import.meta.env.DEV || !!shot || q.has('debug');      // asking for errors makes the page wait for the driver
-const world = new World(renderer), view = new View(renderer, world), hud = new Hud($('#hud')), sound = new Sound(), frame = new THREE.Matrix4();
+const world = new World(renderer, PHONE), view = new View(renderer, world), hud = new Hud($('#hud')), sound = new Sound(), frame = new THREE.Matrix4();
 let s = new Jet(JETS.j10c), at = [23.8, 90.4], nav = null, mode = 'loading', acc = 0, last = 0, trail = [], trailT = 0, gearTo = 0, flapTo = 0, td = null, tdT = 0, agl = 1000, mapT = 0, wind = windFrom(300, 6), sunAt = { az: 260, el: 25 }, follow = null, back = null, touch = -99;
 const log = new Logbook(!shot), film = new Replay(), theRoute = () => (opt.tab === 'routes' && !shot ? ROUTES.find((x) => x.id === opt.route) : null);
 /** What the start screen has picked: a place, or the first metres of a route. */
@@ -29,25 +30,28 @@ const origin = () => { const r = theRoute(); return r ? { ...r.start, name: r.na
 
 const clock = shot ? shot.clock ?? 4000 : (Date.now() / 1000) % 86400;       // boats and airliners go by the time of day
 let lens = 1;
+/** A phone keeps less ground in memory and draws the world smaller, but the jet a little sharper: its pixels are tiny. */
+const level = () => { const d = DETAIL[opt.detail]; return !thumbs.phone ? d : opt.detail === 'low' ? { ...d, px: 1.5, world: .6, plants: .45, n: 5, drops: 4000, mb: 150 } : { ...d, px: Math.min(1.5, d.px), mb: 155 }; };
 const DETAIL = { low: { px: 1, world: .72, err: 5, cloud: 'low', part: .5, plants: .55, steps: 12, n: 6, drops: 7000, mb: 260 }, medium: { px: 1.1, world: .84, err: 2.5, cloud: 'low', part: .55, plants: 1, steps: 12, n: 10, drops: 14000, mb: 330 }, high: { px: 2, world: 1, err: 1.5, cloud: 'medium', part: 1, plants: 1, steps: 40, n: 16, drops: 21000, mb: 480 } };
 function look() {
-  const d = DETAIL[opt.detail], wet = opt.sky === 'rain', f = world.film; world.rain = wet ? 1 : 0; world.tiles.errorTarget = d.err; world.setClear(opt.clear); world.setSun(at[0], at[1], sunAt); world.setClouds(d.cloud, wet ? .74 : .26, d.part, d.steps); world.setMemory(d.mb); world.planting.amount = d.plants;
+  const d = level(), wet = opt.sky === 'rain', f = world.film; world.rain = wet ? 1 : 0; world.tiles.errorTarget = d.err; world.setClear(opt.clear); world.setSun(at[0], at[1], sunAt); world.setClouds(d.cloud, wet ? .74 : .26, d.part, d.steps); world.setMemory(d.mb); world.planting.amount = d.plants;
   f.motion = opt.motion; f.blur.samples = d.n; lens = opt.lens && opt.detail !== 'low' ? 1 : 0; f.u(f.print, { uGrain: opt.grain ? .022 : 0 }); view.fx.drops = d.drops; view.far = opt.far; view.life = opt.sway; view.wing.on = !!opt.wing; sound.vol = opt.vol; hud.units = opt.units; input.mouseFly = opt.mouse === 'fly'; size();
 }
-function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, DETAIL[opt.detail].px) * (opt.detail === 'low' ? opt.soft : 1); renderer.setPixelRatio(d); renderer.setSize(w, h, false); world.setSize(w, h, DETAIL[opt.detail].world); view.setSize(w, h); hud.size(w, h, Math.min(2, devicePixelRatio)); }
+function size() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio, level().px) * (opt.detail === 'low' ? opt.soft : 1); renderer.setPixelRatio(d); renderer.setSize(w, h, false); world.setSize(w, h, level().world); view.setSize(w, h); hud.size(w, h, Math.min(2, devicePixelRatio)); if (mode === 'fly' && thumbs.phone && h > w) act.pause(); }
 addEventListener('resize', size);
 
 const act = {
   key(c) {
     if (c === 'Escape' || c === 'KeyP') { if (mode === 'fly') act.pause(); else if (mode === 'pause') act.resume(); else if (mode === 'replay') act.live(); return; } if (c === 'KeyR' && (mode === 'fly' || mode === 'replay')) return mode === 'fly' ? act.replay() : act.live(); if (c === 'KeyM' && mode === 'fly') return act.map(); if (mode !== 'fly') return;
-    if (c === 'KeyG' && !s.wow) gearTo = gearTo ? 0 : 1; if (c === 'KeyF') flapTo = flapTo >= 1 ? 0 : flapTo + .5; if (c === 'KeyV') { opt.far = opt.far < .9 ? 1 : opt.far < 1.3 ? 1.7 : .72; view.far = opt.far; save(); } if (c === 'KeyH') { hud.on = hud.on ? 0 : 1; ui.quiet(!hud.on); }
+    if (c === 'KeyG' && !s.wow) { gearTo = gearTo ? 0 : 1; if (thumbs.on && s.j.flapCL) flapTo = gearTo; } if (c === 'KeyF') flapTo = flapTo >= 1 ? 0 : flapTo + .5; if (c === 'KeyV') { opt.far = opt.far < .9 ? 1 : opt.far < 1.3 ? 1.7 : .72; view.far = opt.far; save(); } if (c === 'KeyH') { hud.on = hud.on ? 0 : 1; ui.quiet(!hud.on); }
   },
+  wheels() { act.key('KeyG'); },
   wheel(d) { view.far = opt.far = clamp(opt.far * (1 + d * .0008), .62, 3); save(); },
   async set(k, v) { if (k === 'stand') { stand = v; return; } const was = opt[k]; opt[k] = v; if (k === 'detail') { opt.hand = 1; opt.soft = 1; } if (k === 'tab') opt.clear = origin().clear; save(); if (k === 'jet' || (k === 'tab' && was !== v)) { ui.show('start', opt); return begin(); } look(); },
   async pick(id) { opt.start = id; opt.clear = origin().clear; save(); ui.show('start', opt); await begin(); },
   async follow(id) { opt.route = id; opt.clear = origin().clear; save(); ui.show('start', opt); await begin(); },
-  async fly() { sound.start(); if (!there) { mode = 'loading'; view.mode = 'chase'; ui.show('loading'); await landed; } world.peek(); tune.reset(); mode = 'fly'; input.live = true; view.mode = 'chase'; ui.show('flight'); const w = arrive?.w, r = s.j.rotKt; ui.hint(w?.kind === 'runway' ? `Hold <kbd>Shift</kbd> for full power${s.j.wet ? ', press it again for afterburner,' : ''} pull back at ${r} kt` : w?.kind === 'final' ? 'Keep the small circle on the near end of the runway. Two white and two red lights mean the slope is right' : follow ? `Steer for the mark: ${follow.point.name}. Miss it, and the next one still works` : 'Drag to look around the jet, scroll to move closer, <kbd>Esc</kbd> for everything else', 9000); if (!log.now) log.begin(s.j === JETS.yak130 ? 'yak130' : 'j10c', w?.name ?? 'Free flight'); },
-  pause() { mode = 'pause'; input.live = false; ui.show('pause', { opt }); }, resume() { mode = 'fly'; input.live = true; ui.show('flight'); }, back() { mode === 'pause' ? act.pause() : act.leave(1); },
+  async fly() { sound.start(); if (thumbs.phone) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation.lock?.('landscape')).catch(() => { /* an iPhone has no full screen for pages: fly on without it */ }); if (!there) { mode = 'loading'; view.mode = 'chase'; ui.show('loading'); await landed; } world.peek(); tune.reset(); mode = 'fly'; input.live = true; view.mode = 'chase'; ui.show('flight'); const w = arrive?.w, r = s.j.rotKt; ui.hint(w?.kind === 'runway' ? thumbs.on ? `Slide the throttle to the top, then pull the left thumb back at ${r} kt` : `Hold <kbd>Shift</kbd> for full power${s.j.wet ? ', press it again for afterburner,' : ''} pull back at ${r} kt` : w?.kind === 'final' ? 'Keep the small circle on the near end of the runway. Two white and two red lights mean the slope is right' : follow ? `Steer for the mark: ${follow.point.name}. Miss it, and the next one still works` : thumbs.on ? 'Left thumb flies, right thumb holds the throttle. Drag the sky to look around' : 'Drag to look around the jet, scroll to move closer, <kbd>Esc</kbd> for everything else', 9000); if (!log.now) log.begin(s.j === JETS.yak130 ? 'yak130' : 'j10c', w?.name ?? 'Free flight'); },
+  pause() { mode = 'pause'; input.live = false; thumbs.release(); ui.show('pause', { opt }); }, resume() { mode = 'fly'; input.live = true; ui.show('flight'); }, back() { mode === 'pause' ? act.pause() : act.leave(1); },
   async again() { ui.show('loading'); mode = 'loading'; log.end(); await begin(); act.fly(); }, async leave(keep) { mode = 'start'; if (keep !== 1) log.end(); input.live = false; view.mode = 'circle'; ui.show('start', opt); if (keep !== 1) await begin(); },
   controls() { ui.show('controls', { back: 'back' }); }, credits() { ui.show('credits', { back: 'back' }); }, map() { if (mode === 'fly') mode = 'pause'; input.live = false; ui.show('map', { at, hdg: s.hdg, nav, back: mode === 'start' ? 'back' : 'resume', trail, follow, r: mode === 'start' ? theRoute() : null }); },
   book() { ui.show('book', { b: log.b, sum: log.totals(), back: 'back' }); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(log.file()); a.download = 'shongkhochil-logbook.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
@@ -59,7 +63,8 @@ const act = {
   steer(id) { follow = null; nav = target(id); if (mode === 'start') act.fly(); else act.resume(); },
   async jump(id) { log.end(); ui.show('loading'); mode = 'loading'; const t = target(id); if (t.runway) await begin({ kind: 'final', rwy: id, dist: 9000, to: id, name: `Near ${t.name}` }); else { const b = 200, p = offset(t.at, b, Math.max(16000, t.h * 5)); await begin({ kind: 'air', at: p, alt: Math.max(900, t.h * .85), spd: 210, hdg: bearing(p, t.at), to: id, name: `Near ${t.name}` }); } act.fly(); },
 };
-const input = new Input($('#gl'), act), ui = new Ui($('#ui'), act);
+const input = new Input($('#gl'), act), ui = new Ui($('#ui'), act), thumbs = new Thumbs(input, $('#ui'), () => { ui.touch = hud.thumbs = true; if (mode === 'fly') ui.show('flight'); }); ui.touch = hud.thumbs = thumbs.on; if (thumbs.phone && !saved.detail && !shot) opt.detail = 'low';
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'fly') act.pause(); });
 
 let there = false, landed = Promise.resolve(), arrive = null, ticket = 0, still_ = 0, seen = false, since = 0, first = true;
 const never = new Promise(() => {});
@@ -96,7 +101,7 @@ function sim(dt) {
   if (s.gear < .99 && s.p[1] - hh < 1) end(hh < .5 ? 'You met the sea.' : 'You met the ground.');
 }
 let why = '', stand = 'side', standKey = '', filmT = 0, filmN = 0, logT = 0; const _spot = new THREE.Matrix4();
-function end(w) { why = w; mode = 'crash'; input.live = false; log.crash(w); sound.thump(1); ui.show('crash', { why }); }
+function end(w) { why = w; mode = 'crash'; input.live = false; thumbs.release(); log.crash(w); sound.thump(1); ui.show('crash', { why }); }
 /** Along a route: the next mark, and a line about each place as it comes up. */
 function way() { const e = follow.step(at, Math.atan2(s.v[0], -s.v[2]) / DEG, s.V, !!td && s.wow && s.V < 40); if (e === 'say') ui.hint(follow.point.say, 11000); else if (e) { nav = follow.point; if (e === 'end') { log.route(follow.r.name); if (!s.wow) ui.hint('That is the whole route. Fly on, or press <kbd>Esc</kbd> to pick another', 9000); } } }
 /** One frame of the replay: put the copy of the jet where the real one was, and move the camera to its stand. */
@@ -110,21 +115,21 @@ const tune = {
   t: 0, wait: 0, n: [], reset() { this.t = this.wait = 0; this.n = []; },
   add(ms) {
     if (opt.hand || opt.tuned || shot || document.hidden || ms > 400) return; if (this.t === 0 && (this.wait += ms) < 12e3 && (this.wait < 800 || world.busy() > 6)) return; this.t += ms; this.n.push(ms); if (this.t < 5000) return; const mean = this.n.sort((x, y) => x - y)[this.n.length >> 1]; this.reset(); this.mean = mean;
-    if (mean <= 20) { opt.tuned = 1; return save(); } if (opt.detail === 'high') opt.detail = 'medium'; else if (opt.detail === 'medium') opt.detail = 'low'; else if (opt.soft > .8) opt.soft = .8; else { opt.tuned = 1; return save(); } save(); look(); ui.hint('Detail turned down to keep the picture moving. You can change it in the pause screen', 7000);
+    if (mean <= (thumbs.phone ? 30 : 20)) { opt.tuned = 1; return save(); } if (opt.detail === 'high') opt.detail = 'medium'; else if (opt.detail === 'medium') opt.detail = 'low'; else if (opt.soft > .8) opt.soft = .8; else { opt.tuned = 1; return save(); } save(); look(); ui.hint('Detail turned down to keep the picture moving. You can change it in the pause screen', 7000);
   },
 };
 /** Lens blur stays under a pixel or two in flight. Seen from this far real distance is almost sharp: blur it more and a city turns into a toy. The start screen may go to 3. */
 function draw(dt) {
   settle(); { const to = there || (seen && mode === 'start') ? 0 : world.veil > 0 ? 1 : 0; world.veil = clamp(world.veil + clamp(to - world.veil, -dt / .9, dt / .3), 0, 1); }
-  view.shift = ui.open === 'start' && innerWidth > 900 ? 196 : 0; world.setAir(at[0], at[1], s.p[1], wind); world.exposure = 13 + 10 * world.wet; { const f = world.film; const still = view.mode === 'circle' ? 2.6 : 1; f.u(f.blur, { uBack: view.mode === 'circle' ? .4 : 0, uFarPx: lens * still, uNearPx: lens * 2 * Math.min(1.5, still) }); f.u(f.print, { uWet: world.wet, uDrops: opt.drops * world.wet * .8 }); }
+  view.shift = ui.open === 'start' ? (innerWidth > 900 ? 196 : innerWidth > 560 ? 170 : 0) : 0; world.setAir(at[0], at[1], s.p[1], wind); world.exposure = 13 + 10 * world.wet; { const f = world.film; const still = view.mode === 'circle' ? 2.6 : 1; f.u(f.blur, { uBack: view.mode === 'circle' ? .4 : 0, uFarPx: lens * still, uNearPx: lens * 2 * Math.min(1.5, still) }); f.u(f.print, { uWet: world.wet, uDrops: opt.drops * world.wet * .8 }); }
   world.frameAt(at[0], at[1], s.p[1], frame); view.at = at; view.flying = mode === 'fly' || mode === 'pause' || (!!shot && !!shot.wing); view.update(s, dt, frame, input); { const o = view.mode === 'stand' && view.post.at ? view.post : null, p = o ? o.at : at; world.planting.update(dt, p[0], p[1], o ? Math.max(1, Math.min(agl, o.h - s.ground)) : agl, wind, world.wet); } world.life.eager = mode !== 'fly'; world.life.update(dt, s, at, agl, world.wet, world.time + clock); world.traffic.update(at, world.time + clock, view.camera.fov); slopeLights(world); renderer.info.reset(); world.render(dt);
-  if (mode === 'fly' || (shot && (!shot.ui || shot.ui === 'landing'))) { hud.draw(s, view, nav, at, agl); if ((mapT -= dt) <= 0 || shot) { mapT = .15; ui.flightData({ s, at, nav, trail, opt, wind, follow }); } } else hud.clear();
+  if (mode === 'fly' || (shot && (!shot.ui || shot.ui === 'landing'))) { hud.draw(s, view, nav, at, agl); if ((mapT -= dt) <= 0 || shot) { mapT = .15; ui.flightData({ s, at, nav, trail, opt, wind, follow }); } if (thumbs.on) thumbs.draw(s); } else hud.clear();
 }
 function loop(t) { const ms = t - last, dt = clamp(ms / 1000, 0, .1); last = t; if (mode === 'fly') { sim(dt); tune.add(ms); } else if (mode === 'replay') screen(dt); else if (mode === 'start') { if (there && world.veil === 0) world.peek(frame, s.hdg); view.orbit.t = (view.orbit.t ?? 0) + dt; view.orbit.yaw = -.9 + .45 * Math.sin(view.orbit.t * .06); } if (ui.open !== 'map' || !there) draw(mode === 'fly' || mode === 'start' || mode === 'loading' || mode === 'replay' ? dt : 0); listen(); requestAnimationFrame(loop); }
 /** The microphone is the camera. The wind it hears is the same gust that moves the jet and the trees. */
 function listen() { const p = view.camera.position, d = p.length(), still = view.mode === 'stand' && !!view.post?.place; sound.update(s, mode === 'fly' || mode === 'replay', { d, tail: p.z / Math.max(d, .1), still, key: standKey + filmN, wet: world.wet, wind: Math.hypot(...airAt(world.local[0], -world.local[1], still ? 10 : agl, world.time, wind, world.wet > .5)) }); }
 
-window.GAME = { sound, hud, log, film, screen, get follow() { return follow; }, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
+window.GAME = { thumbs, sound, hud, log, film, screen, get follow() { return follow; }, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
 await Promise.all([document.fonts.load('14px "B612 Mono"'), document.fonts.load('14px B612'), document.fonts.load('700 14px B612')]);
 const ready = begin(); await view.setJet(opt.jet); if (shot?.wing) await view.preload(opt.jet === 'j10c' ? 'yak130' : 'j10c'); await world.warm();
 /** A made-up page for the picture of the logbook. */

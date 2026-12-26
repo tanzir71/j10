@@ -78,6 +78,6 @@ function flame(r) {
 }
 // a plain sky for reflections: bright horizon, blue above, dull ground below
 function skyBall() {
-  const w = 64, h = 32, d = new Float32Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = Math.sin(((y + .5) / h - .5) * Math.PI), c = e > 0 ? [1.5 * (1 - e) ** 2.2 + .62, 1.42 * (1 - e) ** 2.2 + .74, 1.22 * (1 - e) ** 2.2 + .90] : [.36, .42, .44]; d.set([...c, 1], 4 * (y * w + x)); }
-  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  const w = 64, h = 32, d = new Uint16Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const e = Math.sin(((y + .5) / h - .5) * Math.PI), c = e > 0 ? [1.5 * (1 - e) ** 2.2 + .62, 1.42 * (1 - e) ** 2.2 + .74, 1.22 * (1 - e) ** 2.2 + .90] : [.36, .42, .44]; d.set([...c, 1].map((v) => THREE.DataUtils.toHalfFloat(v)), 4 * (y * w + x)); }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }

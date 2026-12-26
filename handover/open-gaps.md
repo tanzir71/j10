@@ -15,6 +15,7 @@ Most important first.
 | Cox's Bazar runway | 2,070 m in the data, probably longer today | Check a current chart, change one line in `src/places.js` |
 | Landing off a runway | Allowed under 160 km/h with wheels down, on any ground, even a slope | Fine for now |
 | Map services | Free, no key, but no promise they stay up | Heights, pictures and the map each have a backup that works with Mapterhorn blocked. Try it: `BLOCK=tiles.mapterhorn.com npm run shoot everest` |
+| No real phone has flown it | The thumb controls and small screens were checked in Chrome set to act like a phone | Open the link on an Android phone and an iPhone. Heat, speed and the feel of the stick are the open questions |
 | How it feels in the hand | Flown by script, never by a person | Fly it, then tune `src/view.js` and the roll and g numbers in `src/jet.js` |
 | How it sounds | Measured, never heard. The engines are an F-16 and an F/A-18F | Listen on good headphones, then tune the numbers in `mix` in `src/sound.js` |
 | Warm side of the open-sea views | The picture checker passes the mountains, take-off and landing. It wants more warmth in the seven that are mostly sea and sky | Judge by eye next to `handover/screens/`. Do not push the whole grade warmer: the clouds burn out |

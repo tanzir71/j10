@@ -19,6 +19,7 @@ Where the code and this page disagree, the code wins.
 | `src/planting.js` | Draws all of it, with sway, shadows and three levels of detail |
 | `src/life.js` | Boats with wakes, launches on the Meghna, egrets and kites |
 | `src/company.js` | The wingman, and airliners with their contrails |
+| `src/touch.js` | Two thumbs: the stick, the throttle and the brake button, and the test for a phone |
 | `src/routes.js` | The six routes, as plain data, and the class that follows one |
 | `src/logbook.js`, `src/replay.js` | What you have flown, in local storage, and the last 30 seconds of it |
 | `src/noise.js` | One small 3D noise picture shared by the ground and the planting |
@@ -122,6 +123,21 @@ White water appears only where a strong gust breaks a steep wave, and at the sho
 
 Automatic detail lives in `tune` in `src/main.js`. `npm run perf` flies on a real graphics card and prints frame times.
 
+## Phone and touch
+
+Fingers are found with `(pointer: coarse)`, or by the first touch on a laptop that has both. `?touch` in the address shows the thumb controls on a computer. A phone is a touch screen under 600 pixels on its short side.
+
+| Thumb | Does |
+|---|---|
+| Left, anywhere on the left 42% | A stick that starts where the thumb lands, 56 pixels to full. Pull back to climb. On the ground it also steers |
+| Right, on the track | Throttle, held where you leave it. On the J-10C the top fifth is the burner |
+| Wheels, Brakes | One button each. On the Yak-130 the flaps follow the wheels |
+| Any other finger | Looks around the jet |
+
+On a phone, Low is lighter still: no lens blur, pictures of 384 pixels and heights of 256 a tile, 150 MB of ground at most. Automatic detail waits for 30 ms a frame there, not 20. Long screens scroll inside and keep their buttons in reach. A phone held upright asks to be turned.
+
+Where the graphics chip cannot smooth 32 bit heights, the ground is kept in 16 bits. Above 4,096 m its steps are then 4 m.
+
 ## Starting up
 
 The jet's model loads, its shaders compile, and the start screen appears over a plain sky (`Veil` in `src/world.js`). Behind it the sky tables, clouds and ground load. `GAME.there` is true when the ground under the jet has arrived. A new material is compiled ahead by `warm()` only if it is in the scene at that moment.
@@ -132,7 +148,7 @@ Figma has every screen as editable layers: https://www.figma.com/design/8cWaGfam
 
 `node tools/figma-export.mjs out.html handover/screens start,map` makes both again after a change: pictures, and one HTML file that Figma can import as layers.
 
-Pictures in `handover/screens/`: `start`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`. Each opens live at `?shot=` and its name.
+Pictures in `handover/screens/`: `start`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
 
 ## Models
 

@@ -138,6 +138,23 @@ Changed from the plan:
 
 Not checked by ear. The sound was measured and its pitch drawn, but no person has listened to it yet.
 
+## Milestone 6: phone and touch. Done 26 December 2026
+
+**You can now** fly on a phone held sideways. Your left thumb flies from wherever it lands. Your right thumb slides the throttle, and it stays where you leave it. Wheels and Brakes have a button each.
+
+- Any other finger looks around the jet. The map pinches to zoom. Hints and the Controls screen speak of thumbs, not keys.
+- Every screen fits from 640 x 360. Every button is at least 44 px. Both were measured on every screen at 640 x 360 and 844 x 390.
+- Fly goes full screen and sideways where the phone allows it. An iPhone does not, so there it stays in the page. Turn the phone upright or leave the page and the flight pauses.
+- Phones start on low detail, with no lens blur. The ground takes about 110 MB, 150 at most.
+
+Changed from the plan:
+
+- Flaps have no button. On the Yak-130 they follow the wheels.
+- On a phone each ground tile holds a smaller picture and half the heights each way. At full size the view needed about 200 MB, so parts of the ground would have stayed coarse.
+- Many phones cannot smooth 32 bit heights, which could have left the ground flat there. They now get 16 bit heights. The small sky the jet reflects had the same fault and would have turned its shaded side black.
+
+**No real phone has been tried.** All of this was checked in Chrome on this computer, set to behave like a phone. With the processor slowed 2.5 times, the middle frame took 17 to 33 ms, so expect somewhere between 30 and 60 frames a second on a mid-range phone, if its graphics chip keeps up. That part cannot be tested here.
+
 ## Next
 
-Milestone 6, phone and touch.
+Milestone 7, test everything.
