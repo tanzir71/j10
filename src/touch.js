@@ -15,13 +15,13 @@ export class Thumbs {
   /** Is this finger the stick? Asked by the input before it starts to look around. */
   claim(e) { if (!this.on || e.pointerType === 'mouse' || this.stick || e.clientX > innerWidth * .42) return false; this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, roll: 0, pitch: 0 }; return true; }
   bend(e) { const s = this.stick; let dx = e.clientX - s.x, dy = e.clientY - s.y; const l = Math.hypot(dx, dy); if (l > REACH) { const k = (l - REACH) / l; s.x += dx * k; s.y += dy * k; dx -= dx * k; dy -= dy * k; } s.dx = dx / REACH; s.dy = dy / REACH; }
-  throttle(e) { const r = this.root.querySelector('.lever')?.getBoundingClientRect(); if (!r) return; const f = clamp((r.bottom - 6 - e.clientY) / (r.height - 12), 0, 1), i = this.input; i.keep = null; if (!this.wet) { i.lever = f; i.ab = 0; } else { i.lever = Math.min(1, f / DRY); i.ab = f > DRY + .03 ? clamp((f - DRY) / (1 - DRY), .3, 1) : 0; } }
+  throttle(e) { const r = this.root.querySelector('.lever')?.getBoundingClientRect(); if (!r) return; const f = clamp((r.bottom - 6 - e.clientY) / (r.height - 12), 0, 1), i = this.input; this.f = f; i.keep = null; if (!this.wet) { i.lever = f; i.ab = 0; } else { i.lever = Math.min(1, f / DRY); i.ab = f > DRY + .03 ? clamp((f - DRY) / (1 - DRY), .3, 1) : 0; } }
   lift(id) { if (id === this.stick?.id) this.stick = null; if (id === this.lever) this.lever = null; if (id === this.brake) { this.brake = null; this.root.querySelector('.brake')?.classList.remove('on'); } }
   release() { this.stick = this.lever = this.brake = null; }
   /** Called with the other controls, before the jet moves. On the ground the stick steers. */
   apply(dt, wow) { const i = this.input, s = this.stick, k = Math.min(1, dt * 16); if (s) { s.roll += (soft(s.dx) - s.roll) * k; s.pitch += (soft(s.dy) - s.pitch) * k; i.roll = s.roll; i.pitch = s.pitch; } if (wow && s) i.yaw = soft(s.dx); return !!s; }
   draw(s) {
-    const r = this.root, L = r.querySelector('.lever i'); if (!L) return; this.wet = s.j.wet > 0; const i = this.input, f = this.wet ? i.lever * DRY + i.ab * (1 - DRY) : i.lever, p = r.querySelector('.stick'), t = this.stick; L.style.height = `${(f * 100).toFixed(1)}%`; L.parentNode.classList.toggle('wet', this.wet); r.querySelector('.wheels').classList.toggle('on', s.gear > .01);
+    const r = this.root, L = r.querySelector('.lever i'); if (!L) return; this.wet = s.j.wet > 0; const i = this.input, f = this.lever !== null && i.keep !== null ? this.f : this.wet ? i.lever * DRY + i.ab * (1 - DRY) : i.lever, p = r.querySelector('.stick'), t = this.stick; L.style.height = `${(f * 100).toFixed(1)}%`; L.parentNode.classList.toggle('wet', this.wet); r.querySelector('.wheels').classList.toggle('on', s.gear > .01);
     p.style.transform = t ? `translate(${t.x - p.offsetLeft - REACH}px, ${t.y - p.offsetTop - REACH}px)` : ''; p.classList.toggle('held', !!t); p.firstChild.style.transform = t ? `translate(${t.dx * REACH}px, ${t.dy * REACH}px)` : '';
   }
 }

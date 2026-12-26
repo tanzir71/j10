@@ -4,6 +4,7 @@ import { RUNWAYS, SIGHTS, STARTS, bearing, distance } from './places.js';
 import { ROUTES, canFly, minutesOf, placeOf } from './routes.js';
 import { IDS, PLANES } from './planes.js';
 import { SPOTS } from './spots.js';
+import { LEAD } from './lead.js';
 import { hours } from './logbook.js';
 import { drawMap, jetMark } from './map.js';
 const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
@@ -32,7 +33,7 @@ export class Ui {
   fetching(name, ready) { const p = this.root.querySelector('.start .jets p'); if (!p) return; const was = p.textContent; p.textContent = `Fetching the ${name}. It takes its place in a moment.`; ready.then(() => { p.textContent = was; }); }
 
   start({ jet, start, sky, tab, route, spot }) {
-    const list = tab === 'spots' ? SPOTS.map((q) => ({ ...q, do: 'aim', on: q.id === spot, tag: this.best(q.id) ? `best ${this.best(q.id)}` : '' })) : tab === 'routes' ? ROUTES.map((q) => ({ ...q, do: 'follow', on: q.id === (canFly(route, jet) ? route : ROUTES[0].id), tag: canFly(q.id, jet) ? `${minutesOf(q, jet)} min` : 'too high', shut: !canFly(q.id, jet) })) : STARTS.map((q) => ({ ...q, do: 'pick', on: q.id === start })), note = PLANES[jet].note;
+    const list = tab === 'spots' ? SPOTS.map((q) => ({ ...q, do: 'aim', on: q.id === spot, tag: this.best(q.id) ? `best ${this.best(q.id)}` : '' })) : tab === 'routes' ? ROUTES.map((q) => ({ ...q, do: 'follow', on: q.id === (canFly(route, jet) ? route : ROUTES[0].id), tag: canFly(q.id, jet) ? `${minutesOf(q, jet)} min` : 'too high', shut: !canFly(q.id, jet) })) : [...STARTS, { ...LEAD, tag: this.best('lead') ? `best ${this.best('lead')} s` : '' }, { id: 'any', name: 'Take me somewhere', where: 'A place, and a reason to look around' }].map((q) => ({ ...q, do: 'pick', on: q.id === start })), note = PLANES[jet].note;
     return [el(`<div class="start"><div class="in"><h1>Chil</h1><p class="meta">Free flight, Himalaya to the Sunda Strait</p>
       <div class="jets">${seg('jet', IDS.map((id) => [id, PLANES[id].name]), jet)}<p class="dim">${note}</p></div>
       ${seg('tab', [['free', 'Free flight'], ['routes', 'Routes'], ['spots', 'Landings']], tab)}
@@ -73,7 +74,7 @@ export class Ui {
     return el(`<div class="shade"><div class="panel keys credits"><h2>Credits</h2><div class="in"><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div><footer><button class="go" data-do="${back}">Done</button></footer></div></div>`);
   }
   landing({ td, units }) {
-    if (td.mark) return this.marked(td);
+    if (td.mark) return this.marked(td); if (td.lead) return this.beside(td.lead);
     const word = td.sink < 1.2 ? 'Greased it' : td.sink < 2.4 ? 'Good landing' : td.sink < 3.8 ? 'Firm landing' : 'Hard landing';
     return [...this.flight(), el(`<div class="panel card"><h2>${word}</h2><p class="meta">${td.name}</p><dl><dt>Sink rate</dt><dd>${td.sink.toFixed(1)} m/s</dd><dt>From the threshold</dt><dd>${Math.round(td.x)} m</dd><dt>Off the centre line</dt><dd>${Math.abs(td.y).toFixed(0)} m</dd><dt>Touchdown speed</dt><dd>${units === 'kt' ? Math.round(td.ias / KT) + ' kt' : Math.round(td.ias * 3.6) + ' km/h'}</dd></dl><footer><button class="go" data-do="resume">Keep going</button><button class="quiet" data-do="replay">Watch it</button><button class="quiet" data-do="again">Fly it again</button></footer></div>`)];
   }
@@ -84,12 +85,14 @@ export class Ui {
     const long = Math.round(m.off), side = Math.round(Math.abs(td.y)), row = (a, b, n, of) => `<dt>${a}</dt><dd>${b}</dd><dd>${n} of ${of}</dd>`;
     return [...this.flight(), el(`<div class="panel card spot"><h2>${m.all} of 100 <span class="meta">${m.all > m.was ? (m.was ? `Your best yet, up from ${m.was}` : 'Your first here') : `Your best here is ${m.best}`}</span></h2><p class="meta">${td.name}</p>${pic}<dl>${row('From the mark', Math.abs(long) < 9 ? 'On it' : `${Math.abs(long)} m ${long > 0 ? 'long' : 'short'}`, m.a, 40)}${row('Centre line', side ? `${side} m ${td.y > 0 ? 'right' : 'left'}` : 'On it', m.b, 30)}${row('Sink rate', `${td.sink.toFixed(1)} m/s`, m.c, 30)}</dl><footer><button class="go" data-do="again">Try again</button><button class="quiet" data-do="replay">Watch it</button><button class="quiet" data-do="leave">Choose another</button></footer></div>`)];
   }
+  /** After the last turn on the leader's wing. */
+  beside(m) { const row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`; return [...this.flight(), el(`<div class="panel card beside"><h2>${m.sum} of ${m.of} seconds <span class="meta">${m.sum > m.was ? (m.was ? `Your best yet, up from ${m.was}` : 'Your first') : `Your best is ${m.best}`}</span></h2><p class="meta">In your place beside the ${m.by}</p><dl>${row('Longest stretch', `${m.most} s`)}${row('On average', `${Math.round(m.wide)} m from your place`)}</dl><footer><button class="go" data-do="again">Try again</button><button class="quiet" data-do="resume">Fly on</button><button class="quiet" data-do="leave">Choose another</button></footer></div>`)]; }
   /** What you have done. b: the book, sum: its totals */
-  book({ b, sum, back }) {
+  book({ b, sum, back, three, more, found }) {
     const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), last = b.flights.slice(-6).reverse(), fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-    return el(`<div class="shade"><div class="panel keys log"><h2>Logbook</h2><div class="in">${sum.flights ? `<dl>${fact('Flights', sum.flights)}${IDS.filter((id) => sum.hours[id] || id === 'j10c').map((id) => fact(PLANES[id].name, hours(sum.hours[id]))).join('')}${fact('Landings', sum.landings)}${fact('Softest', sum.best === null ? 'None yet' : `${sum.best.toFixed(1)} m/s`)}</dl>
+    return el(`<div class="shade"><div class="panel keys log"><h2>Logbook</h2><div class="in">${three.length ? `<table class="try"><tr><th>Things to try</th><th></th></tr>${three.map((t) => `<tr><td>${t.find ? 'Find: ' : ''}${t.name}</td><td><button class="quiet" data-do="task" data-v="${t.id}">Take me there</button></td></tr>`).join('')}</table>${more ? '<button class="quiet" data-do="others">Show me others</button>' : ''}` : '<p class="dim">Nothing left on the list. Fly where you like.</p>'}${sum.flights ? `<dl>${fact('Flights', sum.flights)}${IDS.filter((id) => sum.hours[id] || id === 'j10c').map((id) => fact(PLANES[id].name, hours(sum.hours[id]))).join('')}${fact('Landings', sum.landings)}${fact('Softest', sum.best === null ? 'None yet' : `${sum.best.toFixed(1)} m/s`)}</dl>
       <table><tr><th>Day</th><th>Plane</th><th>Flight</th><th>In the air</th><th>Landings, sink rate</th></tr>${last.map((f) => `<tr><td>${day(f.day)}</td><td>${PLANES[f.jet]?.name ?? ''}</td><td>${f.from}</td><td>${hours(f.air)}</td><td class="${f.landings.length ? '' : 'dim'}">${f.landings.length > 4 ? `${f.landings.length}, the last ` : ''}${f.landings.slice(-4).map((l) => `${l.sink.toFixed(1)} m/s`).join(', ') || (f.crash ? 'Lost' : 'None')}</td></tr>`).join('')}</table>` : '<p class="dim">Empty so far. A flight goes in after 20 seconds in the air.</p>'}
-      <p class="seen"><span class="dim">Places seen, ${sum.seen} of ${SIGHTS.length}</span>${SIGHTS.map((q) => `<span class="${b.seen[q.id] ? '' : 'not'}">${q.name}</span>`).join('')}</p></div>
+      <p class="seen"><span class="dim">Places seen, ${sum.seen} of ${SIGHTS.length}</span>${SIGHTS.map((q) => `<span class="${b.seen[q.id] ? '' : 'not'}">${q.name}</span>`).join('')}</p>${found.length ? `<p class="seen"><span class="dim">Found by you</span>${found.map((q) => `<span>${q.name}</span>`).join('')}</p>` : ''}</div>
       <footer><button class="go" data-do="${back}">Done</button>${sum.flights ? '<button class="quiet" data-do="file">Save as a file</button>' : ''}<span class="dim">Kept in this browser only</span></footer></div></div>`);
   }
   replay({ kind }) { return [el(`<div class="panel film">${seg('stand', [['side', 'Side'], ['tower', 'Tower'], ['ground', 'Ground']], kind)}<div class="bar"><i></i></div><button class="go" data-do="live">Done</button></div>`)]; }

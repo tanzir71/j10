@@ -25,6 +25,8 @@ Where the code and this page disagree, the code wins.
 | `src/touch.js` | Two thumbs: the stick, the throttle and the brake button, and the test for a phone |
 | `src/routes.js` | The seven routes, as plain data, and the class that follows one |
 | `src/spots.js` | Landings on a mark: the five of them as plain data, and how the points are counted |
+| `src/tasks.js` | Small things to try and hidden places: plain data, each with its own test, and the class that watches them |
+| `src/lead.js` | The flight on the leader's wing: its path, your place beside it, and the help you get close in |
 | `src/logbook.js`, `src/replay.js` | What you have flown, in local storage, and the last 30 seconds of it |
 | `src/noise.js` | One small 3D noise picture shared by the ground and the planting |
 | `src/sky.worker.js`, `src/warm.js` | Unpacks the sky and the waves, compiles shaders in the background |
@@ -218,7 +220,7 @@ Figma has every screen as editable layers: https://www.figma.com/design/8cWaGfam
 
 `node tools/figma-export.mjs out.html handover/screens start,map` makes both again after a change: pictures, and one HTML file that Figma can import as layers.
 
-Pictures in `handover/screens/`: `start`, `gorge`, `gorge_rain`, `mark`, `hercules`, `turbolet`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
+Pictures in `handover/screens/`: `start`, `gorge`, `gorge_rain`, `mark`, `leader`, `hercules`, `turbolet`, `north`, `everest`, `takeoff`, `turn`, `islands`, `low`, `coast`, `final`, `landing`, `rain`, `above`, `map`, `pause`, `controls`, `credits`, `crash`, `loading`, `routes`, `logbook`, `replay`, and `phone`, `phone-start`, `phone-landing` from a phone. Each of the others opens live at `?shot=` and its name.
 
 ## Models
 

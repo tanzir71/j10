@@ -302,6 +302,31 @@ Changed from the idea in the report: nothing locked and no medals. The points si
 
 Not checked: whether the points feel fair to a person.
 
+## Small tasks and hidden places. 26 December 2026
+
+**You can now** open the logbook and find three things to try, each with **Take me there**. **Show me others** turns to the next three. Fly a loop, land with the engine stopped, come alongside an airliner, cross Everest with less than 300 m to spare. The last entry under Free flight, **Take me somewhere**, picks one for you.
+
+- 13 tasks and 9 hidden places, as plain data in `src/tasks.js`. No clock, nothing locked, and the game never says how many are left.
+- All of them are watched on every flight, so you can also do one by accident.
+- A hidden place is only a clue until you have been there. Then one true line about it, and its name goes into the logbook. All nine were looked at from above first: each clue names something the 2016 picture really shows.
+- **Restart this flight** now goes back to where you really started, also after "Start here" on the map.
+
+A script did all nine places and 12 of the 13 tasks. The C-130J through the gorge was only checked by moving the plane along the marks.
+
+## On the leader's wing. 26 December 2026
+
+**You can now** pick **On the leader's wing** under Free flight. The other plane leads. An outline of your own plane shows your place beside it: fly into it. Once you have held it for three seconds the leader starts to turn, and you copy the tilt of its wings. After 95 seconds a card says how long you held your place. Works in all four planes and with thumbs.
+
+- Within 340 m of the leader the power keys work against its speed: `Shift` closes in, `X` drops back, let go and you keep pace. The slider on a phone does the same.
+- **The game helps here, and this is invented.** Close in, the stick moves the plane far less, and drift sideways or up and down is taken out. Without it a script that presses keys on and off swung up and down and never reached its place.
+- The leader waits. While you are out of reach it flies straight and the seconds stand still.
+- A script that copies the wings holds the place for all 95 seconds. One that only chases the outline gets 35 in the Yak-130. One that does nothing never gets through the turns.
+- `npm run fly` now also does a task, finds a hidden place and flies beside the leader in two planes.
+
+Changed from the idea in the report: it is one flight and not a mode. Afterwards the leader pulls away and joins you as your wingman again.
+
+Not checked: both of these with a real person, and on a real phone.
+
 ## Next
 
 All seven milestones are done. What is worth doing next is in `open-gaps.md`, most important first. The one check still open is the phone. The first three need a person: open the link on a phone, listen on headphones, and fly it.
