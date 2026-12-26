@@ -23,7 +23,7 @@ export class Ui {
   trouble(key) { const e = document.querySelector('.trouble'), t = TROUBLE[key]; e.hidden = !t; if (t) e.innerHTML = `<p>${t[0]}</p><p class="dim">${t[1]}</p>`; }
   /** Something that ends the game: only loading the page again helps. */
   broken({ title, text }) { return el(`<div class="black"><h1>${title}</h1><p class="dim">${text}</p><footer><button class="go" data-do="reload">Load again</button></footer></div>`); }
-  loading() { return el(`<div class="load"><div><h1>Kite</h1><p class="meta">শঙ্খচিল, the kite that follows the rivers</p><div class="bar"><i style="width:6%"></i></div><p class="dim">Laying out the ground</p></div></div>`); }
+  loading() { return el(`<div class="load"><div><h1>Chil</h1><p class="meta">চিল, the kite that follows the rivers</p><div class="bar"><i style="width:6%"></i></div><p class="dim">Laying out the ground</p></div></div>`); }
   progress(f, t) { const b = this.root.querySelector('.load .bar i'); if (b) { b.style.width = `${Math.round(f * 100)}%`; if (t) b.closest('.load').querySelector('.dim').textContent = t; } }
 
   /** The jet you chose is still on its way. Say so, because the picture shows the other one until then. */
@@ -31,7 +31,7 @@ export class Ui {
 
   start({ jet, start, sky, tab, route }) {
     const list = tab === 'routes' ? ROUTES.map((q) => ({ ...q, do: 'follow', on: q.id === route, time: minutesOf(q, jet) })) : STARTS.map((q) => ({ ...q, do: 'pick', on: q.id === start })), note = jet === 'j10c' ? 'J-10CE signed for on 24 December 2026, none delivered yet. This paint is a guess.' : 'In service with the Bangladesh Air Force since 2015. Paint copied from photos.';
-    return [el(`<div class="start"><div class="in"><h1>Kite</h1><p class="meta">Free flight, Himalaya to the Sunda Strait</p>
+    return [el(`<div class="start"><div class="in"><h1>Chil</h1><p class="meta">Free flight, Himalaya to the Sunda Strait</p>
       <div class="jets">${seg('jet', [['j10c', 'J-10C'], ['yak130', 'Yak-130']], jet)}<p class="dim">${note}</p></div>
       ${seg('tab', [['free', 'Free flight'], ['routes', 'Routes']], tab)}
       <ul>${list.map((q) => `<li><button data-do="${q.do}" data-v="${q.id}" class="${q.on ? 'on' : ''}"><span>${q.name}${q.time ? `<b class="meta">${q.time} min</b>` : ''}</span><span class="meta">${q.where}</span></button></li>`).join('')}</ul>

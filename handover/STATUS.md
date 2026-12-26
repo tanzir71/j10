@@ -225,7 +225,7 @@ The built-in Radeon was shared with a browser that held 95% of it, so a plain co
 
 ## The name and the icon. 26 December 2026
 
-- The game is called **Kite**. The working title, Shongkhochil, was hard to say and spell. It is the same bird: the loading screen still says শঙ্খচিল, the kite that follows the rivers. The link stays `/j10/`.
+- The game is called **Chil** (চিল), said like "chill", Bangla for kite. The working title, Shongkhochil, was hard to say and spell, and this is its last syllable. It was called Kite for one version in between. The loading screen says চিল, the kite that follows the rivers. The link stays `/j10/`.
 - Settings and the logbook are still saved in the browser under the old name (`shongkhochil`, `shongkhochil-log`). Renaming those keys would wipe what players have saved.
 - The Credits screen now starts with "Made by tanziro.com". Before, only the faint link in the corner said so.
 - The icon is the game's own J-10C seen from above, cream on sea blue, with the body and canards a little fuller so it reads at 16 pixels. `public/favicon.svg` is the source. `favicon.ico` (16, 32, 48) and `apple-touch-icon.png` (180, square, for a phone's home screen) are drawn from it.

@@ -1,10 +1,10 @@
-# Kite
+# Chil (চিল)
 
 Fly a Bangladesh Air Force J-10C or Yak-130 from behind the jet, over the real Earth: the Himalaya to the north, the Bay of Bengal, the Andamans, Phang Nga and Krakatau to the south.
 
 **Play:** https://tanzir71.github.io/j10/
 
-Named after the শঙ্খচিল, the kite that follows the rivers of Bangladesh. "Kite" is also old RAF slang for an aeroplane.
+Chil, said like "chill", is Bangla for kite, the bird. It is the short form of শঙ্খচিল, the kite that follows the rivers of Bangladesh.
 
 Free flight only. Runs in the browser with no login, key or server. The ground streams in as you fly, so it needs the internet.
 
