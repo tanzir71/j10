@@ -13,9 +13,15 @@ The Credits screen in `src/ui.js` shows the lines marked **required**. Keep the 
 | Distant ground | NASA Blue Marble | Open |
 | Runways | OurAirports | Public domain |
 | Peaks | Natural Earth | Public domain |
+| Engine at idle | "F16 fighter jet start up" by ikbenraar, a Belgian F-16: https://freesound.org/s/322178/ | CC0 |
+| Engine at full power and burner | "Jet Fighter Views (Cockpit, Outside)" by qubodup, from a US Navy film of an F/A-18F: https://freesound.org/s/162445/ | CC0 |
+| Rain | "Rain on a car roof" by gyzhor: https://freesound.org/s/874299/ | CC0 |
+| Wheels | "Landing Gear" by 77Pacer: https://freesound.org/s/425273/ | CC0 |
 | three.js, three-atmosphere, three-clouds, three-geospatial, vite | | MIT |
 | 3DTilesRenderer | | Apache 2.0 |
 | postprocessing | | Zlib |
 | B612, B612 Mono | | SIL Open Font Licence |
 
-Both jets were modelled from scratch for this game. No model, texture or sound was taken from another project.
+CC0 asks for no credit. The names are there because it is fair, and so anyone can check. Each licence was read on the sound's own page on 26 December 2026.
+
+Both jets were modelled from scratch for this game. No model or texture was taken from another project.

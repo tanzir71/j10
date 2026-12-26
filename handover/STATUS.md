@@ -114,6 +114,30 @@ Changed from the plan:
 - A flight counts after 20 seconds in the air.
 - On a gamepad, D-pad down opens the replay.
 
+## Milestone 5: sound that carries weight. Done 26 December 2026
+
+**You can now** tell idle, full power and burner apart with your eyes shut. Drag the camera round to the nose and the roar thins into a whine. Fly past Mach 1 and the engine falls away.
+
+- Three engine recordings, mixed by engine speed: a Belgian F-16 at idle, and an F/A-18F at full power and in burner. The J-10C plays them low, as one big engine. The Yak-130 plays them higher, as two small ones.
+- Air over the skin grows with the square of the speed. Shake, tyres, flap motors, the wheels going up, rain on the skin and the stall warning each have their own layer.
+- In the replay the sound travels. A far jet is heard late, high as it comes and lower as it goes. A supersonic one is silent until it has passed, then there is a double bang.
+- The sound stops when you switch to another browser tab.
+
+| Loudness at full mix | J-10C | Yak-130 |
+|---|---|---|
+| Idle | -26 dB | -29 dB |
+| Cruise | -23 | -25 |
+| Burner | -14 | none |
+| Past Mach 1 | -22 | |
+
+Changed from the plan:
+
+- No free recording of a J-10C, a Yak-130 or their engines was found, so the recordings are of other jets. The Credits screen says so.
+- Shake, air, tyres and flap motors are still made from noise. Engine, rain and wheels are recordings.
+- The recordings are the free previews from Freesound, cut into loops by `tools/sounds.py`. Together they are 500 KB.
+
+Not checked by ear. The sound was measured and its pitch drawn, but no person has listened to it yet.
+
 ## Next
 
-Milestone 5, sound that carries weight.
+Milestone 6, phone and touch.

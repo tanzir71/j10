@@ -28,7 +28,8 @@ Where the code and this page disagree, the code wins.
 | `src/weather.js` | Wind, gusts, bumps, sun position |
 | `src/places.js` | Starts, sights and runways: plain data |
 | `src/hud.js`, `src/map.js`, `src/ui.js`, `src/ui.css` | Everything flat on the screen |
-| `src/input.js`, `src/sound.js` | Keyboard, mouse, gamepad, synthesised sound |
+| `src/input.js` | Keyboard, mouse, gamepad |
+| `src/sound.js` | Everything you hear. `tools/sounds.py` makes the loops in `public/sounds/` |
 | `src/shots.js` | Fixed moments: open `?shot=low` to see one |
 
 ## Camera
@@ -87,6 +88,13 @@ Landing words come from the sink rate: under 1.2 m/s "Greased it", under 2.4 "Go
 **A new route is one entry** in `ROUTES` in `src/routes.js`: a start, a speed for each jet, and points with a height, a name and a line of text. Check each leg against the ground, because the line between two points can cross a hill.
 
 **A new place is one line** in `STARTS`: position, height, speed, heading, haze, wind. A new sight is one line in `SIGHTS`. A new runway is one line in `RUNWAYS`.
+
+## Sound
+
+- The camera is the ear. `listen()` in `src/main.js` hands over its distance, its angle to the nozzle, the rain and the wind.
+- Behind the jet you get the weight, ahead of it the whine. Past Mach 1 the engine drops to a quarter.
+- From a stand on the ground, `hear()` looks up what the jet did when the sound left it. That alone gives the delay, the change of pitch and the bang.
+- If a recording does not load, noise stands in for the engine.
 
 ## Look
 

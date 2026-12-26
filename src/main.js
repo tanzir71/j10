@@ -40,7 +40,7 @@ addEventListener('resize', size);
 const act = {
   key(c) {
     if (c === 'Escape' || c === 'KeyP') { if (mode === 'fly') act.pause(); else if (mode === 'pause') act.resume(); else if (mode === 'replay') act.live(); return; } if (c === 'KeyR' && (mode === 'fly' || mode === 'replay')) return mode === 'fly' ? act.replay() : act.live(); if (c === 'KeyM' && mode === 'fly') return act.map(); if (mode !== 'fly') return;
-    if (c === 'KeyG' && !s.wow) { gearTo = gearTo ? 0 : 1; sound.thump(.35); } if (c === 'KeyF') flapTo = flapTo >= 1 ? 0 : flapTo + .5; if (c === 'KeyV') { opt.far = opt.far < .9 ? 1 : opt.far < 1.3 ? 1.7 : .72; view.far = opt.far; save(); } if (c === 'KeyH') { hud.on = hud.on ? 0 : 1; ui.quiet(!hud.on); }
+    if (c === 'KeyG' && !s.wow) gearTo = gearTo ? 0 : 1; if (c === 'KeyF') flapTo = flapTo >= 1 ? 0 : flapTo + .5; if (c === 'KeyV') { opt.far = opt.far < .9 ? 1 : opt.far < 1.3 ? 1.7 : .72; view.far = opt.far; save(); } if (c === 'KeyH') { hud.on = hud.on ? 0 : 1; ui.quiet(!hud.on); }
   },
   wheel(d) { view.far = opt.far = clamp(opt.far * (1 + d * .0008), .62, 3); save(); },
   async set(k, v) { if (k === 'stand') { stand = v; return; } const was = opt[k]; opt[k] = v; if (k === 'detail') { opt.hand = 1; opt.soft = 1; } if (k === 'tab') opt.clear = origin().clear; save(); if (k === 'jet' || (k === 'tab' && was !== v)) { ui.show('start', opt); return begin(); } look(); },
@@ -86,22 +86,22 @@ function settle() {
 const move = () => { const R = 6371000 + s.p[1]; at = [at[0] - s.p[2] / R / DEG, at[1] + s.p[0] / (R * Math.cos(at[0] * DEG)) / DEG]; s.p[0] = s.p[2] = 0; };
 const under = () => onRunway(at, 6)?.r.elev ?? Math.max(0, world.heightAt(...at) ?? 0);
 function sim(dt) {
-  input.update(dt, s.wow); input.apply(s.c); view.look.ty = input.look.yaw; view.look.tp = input.look.pitch; s.flap += clamp(flapTo - s.flap, -.35 * dt, .35 * dt); const g0 = s.gear; s.gear += clamp(gearTo - s.gear, -.3 * dt, .3 * dt); if (g0 !== s.gear && (s.gear === 0 || s.gear === 1)) sound.thump();
+  input.update(dt, s.wow); input.apply(s.c); view.look.ty = input.look.yaw; view.look.tp = input.look.pitch; s.flap += clamp(flapTo - s.flap, -.35 * dt, .35 * dt); s.gear += clamp(gearTo - s.gear, -.3 * dt, .3 * dt);
   const on = onRunway(at, 6), hh = on ? on.r.elev : under(); s.ground = hh; const was = s.wow; acc += dt; s.c.wind = s.wow ? [0, 0, 0] : airAt(world.local[0], -world.local[1], agl, world.time, wind, world.wet > .5); let n = 0; while (acc >= STEP && n++ < 12) { s.step(STEP); acc -= STEP; } if (n >= 12) acc = 0;
   move(); agl = s.p[1] - hh - (s.j.gearH - .12);
   film.note(dt, s, at); if ((logT += dt) > .5) { const q = log.tick(logT, s, at); logT = 0; if (q) ui.hint(`${q.name}, a new place in your logbook`, 5000, 1); } if (follow && !follow.done) way();
   if ((trailT += dt) > 4) { trailT = 0; trail.push([...at]); if (trail.length > 400) trail.shift(); }
-  if (s.wow && !was) { sound.thump(clamp(s.sink / 3, .3, 1)); if (s.sink > 6.5 || Math.abs(s.phi) > 25 * DEG) return end('Too hard for the wheels.'); if (on && s.V > 30) { td = { sink: Math.max(0, s.sink), x: 0, y: on.y, ias: s.ias, name: '' }; const f = Math.cos(s.hdg - on.hdg * DEG) > 0; td.x = f ? on.x : on.r.len - on.x; td.name = `${on.r.name}, runway ${on.r.no[f ? 0 : 1]}`; tdT = 0; if (world.time - touch > 8) log.land(td); touch = world.time; } }
+  if (s.wow && !was) { if (s.sink > 6.5 || Math.abs(s.phi) > 25 * DEG) return end('Too hard for the wheels.'); if (on && s.V > 30) { td = { sink: Math.max(0, s.sink), x: 0, y: on.y, ias: s.ias, name: '' }; const f = Math.cos(s.hdg - on.hdg * DEG) > 0; td.x = f ? on.x : on.r.len - on.x; td.name = `${on.r.name}, runway ${on.r.no[f ? 0 : 1]}`; tdT = 0; if (world.time - touch > 8) log.land(td); touch = world.time; } }
   if (td && s.wow && s.V < 40 && !td.shown) { td.shown = 1; ui.show('landing', { td, units: opt.units }); } if (s.wow && !on && s.V > 45) return end('Off the runway, too fast.');
   if (s.gear < .99 && s.p[1] - hh < 1) end(hh < .5 ? 'You met the sea.' : 'You met the ground.');
 }
-let why = '', stand = 'side', standKey = '', filmT = 0, logT = 0; const _spot = new THREE.Matrix4();
+let why = '', stand = 'side', standKey = '', filmT = 0, filmN = 0, logT = 0; const _spot = new THREE.Matrix4();
 function end(w) { why = w; mode = 'crash'; input.live = false; log.crash(w); sound.thump(1); ui.show('crash', { why }); }
 /** Along a route: the next mark, and a line about each place as it comes up. */
 function way() { const e = follow.step(at, Math.atan2(s.v[0], -s.v[2]) / DEG, s.V, !!td && s.wow && s.V < 40); if (e === 'say') ui.hint(follow.point.say, 11000); else if (e) { nav = follow.point; if (e === 'end') { log.route(follow.r.name); if (!s.wow) ui.hint('That is the whole route. Fly on, or press <kbd>Esc</kbd> to pick another', 9000); } } }
 /** One frame of the replay: put the copy of the jet where the real one was, and move the camera to its stand. */
 function screen(dt) {
-  filmT += dt; const L = film.length; if (filmT > L + 1.2) { filmT = 0; standKey = ''; view.wing.reset(back.agl > 60); } const x = Math.min(filmT, L); at = film.read(x, s); agl = s.p[1] - s.ground - (s.j.gearH - .12); ui.replayAt(x / L);
+  filmT += dt; const L = film.length; if (filmT > L + 1.2) { filmT = 0; filmN++; standKey = ''; view.wing.reset(back.agl > 60); } const x = Math.min(filmT, L); at = film.read(x, s); agl = s.p[1] - s.ground - (s.j.gearH - .12); ui.replayAt(x / L);
   const o = stand === 'side' ? { key: 'side' } : film.stand(stand, x, (p) => world.heightAt(...p)); if (o.key !== standKey) { standKey = o.key; world.film.cut(); view.post = { d: 30 }; if (o.at) { world.frameAt(o.at[0], o.at[1], o.h, _spot); view.post.place = new THREE.Vector3().setFromMatrixPosition(_spot); view.post.at = o.at; view.post.h = o.h; } } view.post.f = x / L;
 }
 
@@ -120,9 +120,11 @@ function draw(dt) {
   world.frameAt(at[0], at[1], s.p[1], frame); view.at = at; view.flying = mode === 'fly' || mode === 'pause' || (!!shot && !!shot.wing); view.update(s, dt, frame, input); { const o = view.mode === 'stand' && view.post.at ? view.post : null, p = o ? o.at : at; world.planting.update(dt, p[0], p[1], o ? Math.max(1, Math.min(agl, o.h - s.ground)) : agl, wind, world.wet); } world.life.eager = mode !== 'fly'; world.life.update(dt, s, at, agl, world.wet, world.time + clock); world.traffic.update(at, world.time + clock, view.camera.fov); slopeLights(world); renderer.info.reset(); world.render(dt);
   if (mode === 'fly' || (shot && (!shot.ui || shot.ui === 'landing'))) { hud.draw(s, view, nav, at, agl); if ((mapT -= dt) <= 0 || shot) { mapT = .15; ui.flightData({ s, at, nav, trail, opt, wind, follow }); } } else hud.clear();
 }
-function loop(t) { const ms = t - last, dt = clamp(ms / 1000, 0, .1); last = t; if (mode === 'fly') { sim(dt); tune.add(ms); } else if (mode === 'replay') screen(dt); else if (mode === 'start') { if (there && world.veil === 0) world.peek(frame, s.hdg); view.orbit.t = (view.orbit.t ?? 0) + dt; view.orbit.yaw = -.9 + .45 * Math.sin(view.orbit.t * .06); } if (ui.open !== 'map' || !there) draw(mode === 'fly' || mode === 'start' || mode === 'loading' || mode === 'replay' ? dt : 0); sound.update(s, mode === 'fly' || mode === 'replay', world.wet); requestAnimationFrame(loop); }
+function loop(t) { const ms = t - last, dt = clamp(ms / 1000, 0, .1); last = t; if (mode === 'fly') { sim(dt); tune.add(ms); } else if (mode === 'replay') screen(dt); else if (mode === 'start') { if (there && world.veil === 0) world.peek(frame, s.hdg); view.orbit.t = (view.orbit.t ?? 0) + dt; view.orbit.yaw = -.9 + .45 * Math.sin(view.orbit.t * .06); } if (ui.open !== 'map' || !there) draw(mode === 'fly' || mode === 'start' || mode === 'loading' || mode === 'replay' ? dt : 0); listen(); requestAnimationFrame(loop); }
+/** The microphone is the camera. The wind it hears is the same gust that moves the jet and the trees. */
+function listen() { const p = view.camera.position, d = p.length(), still = view.mode === 'stand' && !!view.post?.place; sound.update(s, mode === 'fly' || mode === 'replay', { d, tail: p.z / Math.max(d, .1), still, key: standKey + filmN, wet: world.wet, wind: Math.hypot(...airAt(world.local[0], -world.local[1], still ? 10 : agl, world.time, wind, world.wet > .5)) }); }
 
-window.GAME = { hud, log, film, screen, get follow() { return follow; }, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
+window.GAME = { sound, hud, log, film, screen, get follow() { return follow; }, get there() { return there; }, tune, get nav() { return nav; }, sim, draw, set nav(v) { nav = v; }, get td() { return td; }, set at(v) { at = v; }, begin,  get s() { return s; }, world, view, opt, act, input, renderer, get at() { return at; }, get mode() { return mode; }, get agl() { return agl; }, STARTS, distance };
 await Promise.all([document.fonts.load('14px "B612 Mono"'), document.fonts.load('14px B612'), document.fonts.load('700 14px B612')]);
 const ready = begin(); await view.setJet(opt.jet); if (shot?.wing) await view.preload(opt.jet === 'j10c' ? 'yak130' : 'j10c'); await world.warm();
 /** A made-up page for the picture of the logbook. */
